@@ -1,0 +1,74 @@
+{include file="public/header" /}
+
+<div class="row">
+
+    <div class="col-lg-6">
+        <div class="card">
+            <header class="card-header">
+                <div class="card-title">个人资料</div>
+            </header>
+            <div class="card-body">
+                <div class="d-flex">
+                    <img alt="..." class="avatar-xl rounded-circle me-3" src="__BASE__/images/users/avatar.jpg">
+                    <div class="flex-grow-1">
+                        <button class="btn btn-default">修改头像</button>
+                        <p class="mt-1 mb-0">
+                            选择一张你喜欢的图片，裁剪后会自动生成264x264大小，上传图片大小不能超过2M。</p>
+                    </div>
+                </div>
+                <hr>
+                <div class="row">
+                    <p class="col-md-4">用户名：{$data.username}</p>
+                    <p class="col-md-4">我的昵称：{$data.nickname}</p>
+                    <p class="col-md-4">我的邮箱：<span class="badge badge-outline-primary">{$data.useremail}</span></p>
+                    <p class="col-md-4">我的金额：{$data.coin}</p>
+                    <p class="col-md-4">项目额度：{$data.project}</p>
+                    <p class="col-md-4">卡密额度：{$data.card}</p>
+                    <p class="col-md-4">我的积分：1342</p>
+                    <p class="col-md-4">注册时间：{$data.create_time}</p>
+                    <p class="col-md-4">更新数据：{$data.update_time}</p>
+                    <p class="col-md-12">BARK：{$data.bark}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card">
+            <header class="card-header">
+                <div class="card-title">个人信息</div>
+            </header>
+            <div class="card-body">
+
+                <form action="#!" class="site-form" method="">
+                    <div class="mb-3">
+                        <label for="nickname">昵称</label>
+                        <input class="form-control" id="nickname" name="nickname" placeholder="" type="text"
+                               value="{$data.nickname}">
+                    </div>
+                    <div class="mb-3">
+                        <label for="email">邮箱</label>
+                        <input aria-describedby="emailHelp" class="form-control" id="email" name="email" placeholder="请输入正确的邮箱地址"
+                               type="email" value="{$data.useremail}">
+                        <small class="form-text text-muted" id="emailHelp">请保证您填写的邮箱地址是正确的。</small>
+                    </div>
+                    <div class="mb-3">
+                        <label for="reg">BARK</label>
+                        <input aria-describedby="emailHelp" class="form-control" id="reg_time" name="email" placeholder=""
+                               type="text" value="{$data.bark}">
+                        <small class="form-text text-muted" id="reg">请保证您填写的内容是正确的。</small>
+                    </div>
+                    <div class="mb-3">
+                        <label for="remark">简介</label>
+                        <textarea class="form-control" id="remark" name="remark" rows="3"></textarea>
+                    </div>
+                    <button class="btn btn-primary" type="submit">保存</button>
+                </form>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+{include file="public/footer" /}

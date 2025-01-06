@@ -1,0 +1,173 @@
+{include file="public/header" /}
+<div class="row">
+
+    <div class="col-md-6 col-xl-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+            <span class="avatar-md rounded-circle bg-white bg-opacity-25 avatar-box">
+              <i class="mdi mdi-currency-cny fs-4"></i>
+            </span>
+                    <span class="fs-4 scroll-numbers">{$data.money}</span>
+                </div>
+                <div class="text-end">今日收入</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="card bg-danger text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+  	        <span class="avatar-md rounded-circle bg-white bg-opacity-25 avatar-box">
+              <i class="mdi mdi-account fs-4"></i>
+            </span>
+                    <span class="fs-4 scroll-numbers">{$data.user}</span>
+                </div>
+                <div class="text-end">用户总数</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+  	        <span class="avatar-md rounded-circle bg-white bg-opacity-25 avatar-box">
+              <i class="mdi mdi-card-multiple-outline fs-4"></i>
+            </span>
+                    <span class="fs-4 scroll-numbers">{$data.card}</span>
+                </div>
+                <div class="text-end">卡密总数</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="card bg-purple text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+  	        <span class="avatar-md rounded-circle bg-white bg-opacity-25 avatar-box">
+              <i class="mdi mdi-order-alphabetical-ascending fs-4"></i>
+            </span>
+                    <span class="fs-4 scroll-numbers">{$data.order}</span>
+                </div>
+                <div class="text-end">订单总数</div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="row">
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">每周用户</div>
+            </div>
+            <div class="card-body">
+                <canvas class="js-chartjs-bars"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">交易历史记录</div>
+            </div>
+            <div class="card-body">
+                <canvas class="js-chartjs-lines"></canvas>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="row">
+
+    <div class="col-lg-12">
+        <div class="card">
+            <header class="card-header">
+                <div class="card-title">用户心跳</div>
+            </header>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>账户</th>
+                            <th>最后活跃</th>
+                            <th>类型</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {volist name="data.activeList" id="vo"}
+                        <tr>
+                            <td>{$vo.id}</td>
+                            <td>{$vo.account}</td>
+                            <td>{$vo.active|date='Y-m-d H:i:s'}</td>
+                            <td>
+                                {if condition="$vo.type eq 'card'"}
+                                <span class="badge bg-success">卡密</span>
+                                {elseif condition="$vo.type eq 'user'"}
+                                <span class="badge bg-warning">用户</span>
+                                {/if}
+                            </td>
+                        </tr>
+                        {/volist}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+{include file="public/footer" /}
+<script type="text/javascript">
+    $(document).ready(function (e) {
+        var $dashChartBarsCnt = jQuery('.js-chartjs-bars')[0].getContext('2d'),
+            $dashChartLinesCnt = jQuery('.js-chartjs-lines')[0].getContext('2d');
+
+        var $dashChartBarsData = {
+            labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+            datasets: [{
+                label: '注册用户',
+                borderWidth: 1,
+                borderColor: 'rgba(0, 0, 0, 0)',
+                backgroundColor: 'rgba(0, 123, 255,0.5)',
+                hoverBackgroundColor: "rgba(0, 123, 255, 0.7)",
+                hoverBorderColor: "rgba(0, 0, 0, 0)",
+                data: [2500, 1500, 1200, 3200, 4800, 3500, 1500]
+            }]
+        };
+        var $dashChartLinesData = {
+            labels: ['2003', '2004', '2005', '2006', '2007', '2008', '2009', '2010', '2011', '2012', '2013',
+                '2014'
+            ],
+            datasets: [{
+                label: '交易资金',
+                data: [20, 25, 40, 30, 45, 40, 55, 40, 48, 40, 42, 50],
+                borderColor: '#007bff',
+                backgroundColor: 'rgba(0, 123, 255, 0.175)',
+                borderWidth: 1,
+                fill: false,
+                lineTension: 0.5
+            }]
+        };
+
+        new Chart($dashChartBarsCnt, {
+            type: 'bar',
+            data: $dashChartBarsData
+        });
+
+        var myLineChart = new Chart($dashChartLinesCnt, {
+            type: 'line',
+            data: $dashChartLinesData,
+        });
+    });
+</script>

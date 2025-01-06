@@ -1,0 +1,434 @@
+{include file="public/header" /}
+
+
+<!--表格插件css-->
+<link href="__BASE__/js/bootstrap-table/bootstrap-table.min.css" rel="stylesheet">
+<link href="__BASE__/css/style.min.css" rel="stylesheet" type="text/css">
+
+<div class="row">
+
+    <div class="col-lg-12">
+        <div class="card">
+            <header class="card-header">
+                <div class="card-title">数据列表</div>
+            </header>
+            <div class="card-body">
+
+                <p>执行任何操作请确认您的操作无误，一旦删除将永久无法恢复。</p>
+
+                <div class="toolbar-btn-action" id="toolbar">
+                    <button class="btn btn-primary me-1" id="btn_add" type="button">
+                        <span aria-hidden="true" class="mdi mdi-plus"></span>新增
+                    </button>
+                    <button class="btn btn-success me-1" id="btn_edit" type="button">
+                        <span aria-hidden="true" class="mdi mdi-check"></span>启用
+                    </button>
+                    <button class="btn btn-warning me-1" id="btn_dis" type="button">
+                        <span aria-hidden="true" class="mdi mdi-block-helper"></span>禁用
+                    </button>
+                    <button class="btn btn-danger" id="btn_delete" type="button">
+                        <span aria-hidden="true" class="mdi mdi-window-close"></span>删除
+                    </button>
+                </div>
+                <table id="table"></table>
+
+            </div>
+        </div>
+    </div>
+
+    <div aria-hidden="true" aria-labelledby="exampleModalLiveLabel" class="modal fade" id="exampleModalLive"
+         tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title" id="exampleModalLiveLabel">数据管理</h6>
+                    <button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="edit">
+                        <div class="mb-3">
+                            <label class="form-label" for="exampleInputEmail1">邮箱地址</label>
+                            <input aria-describedby="emailHelp" class="form-control" id="exampleInputEmail1"
+                                   type="email">
+                            <div class="form-text" id="emailHelp">我们永远不会与任何人共享您的电子邮件。</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="exampleInputPassword1">密码</label>
+                            <input class="form-control" id="exampleInputPassword1" type="password">
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">关闭</button>
+                    <button class="btn btn-primary" type="button">保存修改</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="myModal">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title" id="myModalLabel">客户详情</h6>
+                    <button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button"></button>
+                </div>
+                <div class="modal-body">
+
+                    <ul class="nav nav-tabs" id="myTabs" role="tablist">
+                        <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab"
+                                                href="#userinfo">基本信息</a></li>
+                        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#enclosure">附件列表</a>
+                        </li>
+                        <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#log">操作记录</a></li>
+                    </ul>
+                    <div class="tab-content p-2" id="myTabContent">
+                        <div class="tab-pane fade show active" id="userinfo">
+                            <div class="row">
+                                <p class="col-md-4">编码：HB123456789</p>
+                                <p class="col-md-4">名称：马小云</p>
+                                <p class="col-md-4">密钥：001020120126325000</p>
+
+                                <p class="col-md-4">状态：<span class="badge bg-primary">初审</span></p>
+                                <p class="col-md-4">创建时间：2020-06-13 12:25:10</p>
+                                <p class="col-md-4">更新时间：2020-06-13 22:57:23</p>
+                            </div>
+                            <h5 class="mt-3"><strong>用户信息</strong></h5>
+                            <hr/>
+                            <div class="row">
+                                <p class="col-md-4">用户总数：132456789123456</p>
+                                <p class="col-md-4">今日注册：13302020202</p>
+                                <p class="col-md-4">昨日注册：<span class="badge badge-outline-primary">马大云</span></p>
+                            </div>
+                            <h5 class="mt-3"><strong>卡密信息</strong></h5>
+                            <hr/>
+                            <div class="row">
+                                <p class="col-md-6">卡密总数：<span class="badge bg-info">42</span></p>
+                                <p class="col-md-6">未激活数：<span class="badge bg-primary">234</span></p>
+                                <p class="col-md-6">已激活数：<span class="badge bg-info">34</span></p>
+                                <p class="col-md-6">今日激活：<span class="badge badge-outline-primary">2</span></p>
+                            </div>
+                            <h5 class="mt-3"><strong>配置信息</strong></h5>
+                            <hr/>
+                            <div class="row">
+                                <p class="col-md-6">加密类型：<span class="badge bg-info">AES</span></p>
+                                <p class="col-md-6">设备绑定：<span class="badge bg-primary">开启</span></p>
+                                <p class="col-md-6">注册模式：<span class="badge bg-info">用户登录</span></p>
+                                <p class="col-md-6">解绑扣除积分：<span class="badge badge-outline-primary">100</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="enclosure">
+                            <table class="table table-hover">
+                                <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>类型</th>
+                                    <th>附件名称</th>
+                                    <th>上传时间</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr>
+                                    <td>1</td>
+                                    <td><i class="mdi mdi-file-word fs-6"></i></td>
+                                    <td>户籍证明</td>
+                                    <td>2020-06-13 00:02:13</td>
+                                    <td><span class="badge bg-warning">待审核</span></td>
+                                    <td>
+                                        <a href="#!">下载</a> <a href="#!">审核</a>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>2</td>
+                                    <td><i class="mdi mdi-file-pdf-box fs-6"></i></td>
+                                    <td>电子签章证明PDF文件</td>
+                                    <td>2020-06-12 12:12:25</td>
+                                    <td><span class="badge bg-success">审核中</span></td>
+                                    <td>
+                                        <a href="#!">下载</a> <a href="#!">审核</a>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>3</td>
+                                    <td><i class="mdi mdi-file-image fs-6"></i></td>
+                                    <td>手持身份证照片</td>
+                                    <td>2020-06-12 06:52:00</td>
+                                    <td><span class="badge bg-warning">待定</span></td>
+                                    <td>
+                                        <a href="#!">下载</a> <a href="#!">审核</a>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="tab-pane fade" id="log">
+                            <ul class="list-unstyled log-ul">
+                                <li>admin 2020-06-13 12:25:36登录系统，修改了审核状态。</li>
+                                <li>马大云 2020-06-12 23:50:36登录系统。
+                                    <ul>
+                                        <li>上传了户籍证明资料。</li>
+                                        <li>上传了电子签章证明PDF文件。</li>
+                                        <li>上传了手持身份证照片。</li>
+                                        <li>修改了户籍地址。</li>
+                                    </ul>
+                                </li>
+                                <li>admin 2020-06-09 12:25:36登录系统，创建了数据。</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-default" data-bs-dismiss="modal" type="button">取消</button>
+                    <button class="btn btn-primary" type="button">确定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+{include file="public/footer" /}
+
+<!--表格插件js-->
+<script src="__BASE__/js/bootstrap-table/bootstrap-table.js"></script>
+<script src="__BASE__/js/bootstrap-table/locale/bootstrap-table-zh-CN.min.js"></script>
+
+<script>
+    /**
+     * 分页相关的配置
+     **/
+    const pagination = {
+        // 分页方式：[client] 客户端分页，[server] 服务端分页
+        sidePagination: "server",
+        // 初始化加载第一页，默认第一页
+        pageNumber: 1,
+        // 每页的记录行数
+        pageSize: 10,
+        // 可供选择的每页的行数 - (亲测大于1000存在渲染问题)
+        pageList: [5, 10, 25, 50, 100],
+        // 在上百页的情况下体验较好 - 能够显示首尾页
+        paginationLoop: true,
+        // 展示首尾页的最小页数
+        paginationPagesBySide: 2
+    };
+
+    /**
+     * 按钮相关配置
+     **/
+    const button = {
+        // 按钮的类
+        buttonsClass: 'default',
+        // 类名前缀
+        buttonsPrefix: 'btn'
+    }
+
+    /**
+     * 图标相关配置
+     **/
+    const icon = {
+        // 图标前缀
+        iconsPrefix: 'mdi',
+        // 图标大小
+        iconSize: 'mini',
+        // 图标的设置
+        icons: {
+            paginationSwitchDown: 'mdi-door-closed',
+            paginationSwitchUp: 'mdi-door-open',
+            refresh: 'mdi-refresh',
+            toggleOff: 'mdi-toggle-switch-off',
+            toggleOn: 'mdi-toggle-switch',
+            columns: 'mdi-table-column-remove',
+            detailOpen: 'mdi-plus',
+            detailClose: 'mdi-minus',
+            fullscreen: 'mdi-monitor-screenshot',
+            search: 'mdi-table-search',
+            clearSearch: 'mdi-trash-can-outline'
+        }
+    };
+
+    /**
+     * 表格相关的配置
+     **/
+    const table = {
+        classes: 'table table-bordered table-hover table-striped lyear-table',
+        // 请求地址
+        url: '{:url("data")}',
+        // 唯一ID字段
+        uniqueId: 'id',
+        // 每行的唯一标识字段
+        idField: 'id',
+        // 是否启用点击选中行
+        clickToSelect: true,
+        // 是否显示详细视图和列表视图的切换按钮(clickToSelect同时设置为true时点击会报错)
+        // showToggle: true,
+        // 请求得到的数据类型
+        dataType: 'json',
+        // 请求方法
+        method: 'get',
+        // 工具按钮容器
+        toolbar: '#toolbar',
+        // 是否分页
+        pagination: true,
+        // 是否显示所有的列
+        showColumns: true,
+        // 是否显示刷新按钮
+        showRefresh: true,
+        // 显示图标
+        showButtonIcons: true,
+        // 显示文本
+        showButtonText: false,
+        // 显示全屏
+        showFullscreen: true,
+        // 开关控制分页
+        showPaginationSwitch: true,
+        // 总数字段
+        totalField: 'total',
+        // 当字段为 undefined 显示
+        undefinedText: '-',
+        // 排序方式
+        sortOrder: "asc",
+        ...icon,
+        ...pagination,
+        ...button
+    };
+
+    /**
+     * 用于演示的列信息
+     **/
+    const columns = [{
+        field: 'example',
+        checkbox: true,
+        // 列的宽度
+        width: 5,
+        // 宽度单位
+        widthUnit: 'rem'
+    }, {
+        field: 'id',
+        title: '编号',
+        // 使用[align]，[halign]和[valign]选项来设置列和它们的标题的对齐方式。
+        // h表示横向，v标识垂直
+        align: 'center',
+        // 是否作为排序列
+        sortable: true,
+        // 当列名称与实际名称不一致时可用
+        sortName: 'sortId',
+        switchable: false,
+        // 列的宽度
+        width: 8,
+        // 宽度单位
+        widthUnit: 'rem'
+    }, {
+        field: 'name',
+        align: 'center',
+        title: '项目名称',
+    }, {
+        field: 'key',
+        align: 'center',
+        title: '密钥',
+    }, {
+        field: 'secure_type',
+        align: 'center',
+        title: '加密类型',
+        formatter: function (value, row, index) {
+            var value = "";
+            if (row.secure_type == '0') {
+                value = '<span class="badge bg-danger">明文</span>';
+            } else if (row.secure_type == '1') {
+                value = '<span class="badge bg-success">RC4</span>';
+            } else {
+                value = '<span class="badge bg-secondary">AES</span>';
+            }
+            return value;
+        }
+    }, {
+        field: 'create_time',
+        align: 'center',
+        title: '创建时间'
+    }, {
+        field: 'status',
+        title: '状态',
+        formatter: function (value, row, index) {
+            var value = "";
+            if (row.status == '0') {
+                value = '<span class="badge bg-danger">禁用</span>';
+            } else if (row.status == '1') {
+                value = '<span class="badge bg-success">正常</span>';
+            } else {
+                value = '<span class="badge bg-secondary">未知</span>';
+            }
+            return value;
+        }
+    }, {
+        field: 'operate',
+        title: '操作',
+        formatter: btnGroup,  // 自定义方法
+        events: {
+            'click .edit-btn': function (event, value, row, index) {
+                event.stopPropagation();
+                editUser(row);
+            },
+            'click .del-btn': function (event, value, row, index) {
+                event.stopPropagation();
+                delUser(row);
+            }
+        }
+    }];
+
+    // 自定义操作按钮
+    function btnGroup() {
+        let html =
+            '<a href="#!" class="btn btn-sm btn-default me-1 edit-btn" title="编辑" data-bs-toggle="tooltip"><i class="mdi mdi-pencil"></i></a>' +
+            '<a href="#!" class="btn btn-sm btn-default del-btn" title="删除" data-bs-toggle="tooltip"><i class="mdi mdi-window-close"></i></a>';
+        return html;
+    }
+
+    // 操作方法 - 编辑
+    function editUser(row) {
+        // 填充表单数据
+        $('#editId').val(row.id);
+        $('#editProject').val(row.project_id);
+        $('#editAction').val(row.action);
+        $('#editCode').val(row.code);
+        $('#editCreateTime').val(row.create_time);
+
+        // 设置模态框标题
+        $('#exampleModalLiveLabel').text('数据编辑');
+
+        // 显示模态框
+        $('#exampleModalLive').modal('show');
+    }
+
+    // 操作方法 - 删除
+    function delUser() {
+        $('#myModal').modal('show');
+    }
+
+    $('table').bootstrapTable({
+        ...table,
+        // 自定义的查询参数
+        queryParams: function (params) {
+            return {
+                // 每页数据量
+                limit: params.limit,
+                // sql语句起始索引
+                offset: params.offset,
+                page: (params.offset / params.limit) + 1,
+                // 排序的列名
+                sort: params.sort,
+                // 排序方式 'asc' 'desc'
+                sortOrder: params.order
+            };
+        },
+        columns,
+        onLoadSuccess: function (data) {
+            $("[data-bs-toggle='tooltip']").tooltip();
+        }
+    });
+</script>
+</body>
+</html>
