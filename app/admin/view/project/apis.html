@@ -1,0 +1,301 @@
+{include file="public/header" /}
+
+
+<!--表格插件css-->
+<link href="__BASE__/js/bootstrap-table/bootstrap-table.min.css" rel="stylesheet">
+<link href="__BASE__/css/style.min.css" rel="stylesheet" type="text/css">
+
+<div class="row">
+
+    <div class="col-lg-12">
+        <div class="card">
+            <header class="card-header">
+                <div class="card-title">数据列表</div>
+            </header>
+            <div class="card-body">
+
+                <p>执行任何操作请确认您的操作无误，一旦删除将永久无法恢复。</p>
+
+                <div class="toolbar-btn-action" id="toolbar">
+                    <button class="btn btn-danger" id="btn_delete" type="button">
+                        <span aria-hidden="true" class="mdi mdi-window-close"></span>删除
+                    </button>
+                    <button class="btn btn-primary" data-bs-target="#exampleModalLive" data-bs-toggle="modal"
+                            type="button">
+                        添加接口
+                    </button>
+                </div>
+                <table id="table"></table>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+<div aria-hidden="true" aria-labelledby="exampleModalLiveLabel" class="modal fade" id="exampleModalLive" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title" id="exampleModalLiveLabel">数据添加</h6>
+                <button aria-label="Close" class="btn-close" data-bs-dismiss="modal" type="button"></button>
+            </div>
+            <div class="modal-body">
+                <form action="" class="form-horizontal" id="add-form" method="post">
+                    <div class="mb-3">
+                        <label class="form-label" for="disabledSelect">请选项目</label>
+                        <select class="form-select" id="disabledSelect" name="project_id">
+                            {volist name="data.project" id="vo"}
+                            <option value="{$vo.id}">{$vo.name}</option>
+                            {/volist}
+                        </select>
+                        <div class="form-text" id="emailHelp">项目列表中开启才会生效。</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="path">请选择操作类型</label>
+                        <select class="form-select" id="path" name="path">
+                            <option value="card_login">卡密登录</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">关闭</button>
+                <button class="btn btn-primary" onclick="create()" type="button">保存修改</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{include file="public/footer" /}
+
+<!--表格插件js-->
+<script src="__BASE__/js/bootstrap-table/bootstrap-table.js"></script>
+<script src="__BASE__/js/bootstrap-table/locale/bootstrap-table-zh-CN.min.js"></script>
+
+<script>
+    /**
+     * 分页相关的配置
+     **/
+    const pagination = {
+        // 分页方式：[client] 客户端分页，[server] 服务端分页
+        sidePagination: "client",
+        // 初始化加载第一页，默认第一页
+        pageNumber: 1,
+        // 每页的记录行数
+        pageSize: 10,
+        // 可供选择的每页的行数 - (亲测大于1000存在渲染问题)
+        pageList: [5, 10, 25, 50, 100],
+        // 在上百页的情况下体验较好 - 能够显示首尾页
+        paginationLoop: true,
+        // 展示首尾页的最小页数
+        paginationPagesBySide: 2
+    };
+
+    /**
+     * 按钮相关配置
+     **/
+    const button = {
+        // 按钮的类
+        buttonsClass: 'default',
+        // 类名前缀
+        buttonsPrefix: 'btn'
+    }
+
+    /**
+     * 图标相关配置
+     **/
+    const icon = {
+        // 图标前缀
+        iconsPrefix: 'mdi',
+        // 图标大小
+        iconSize: 'mini',
+        // 图标的设置
+        icons: {
+            paginationSwitchDown: 'mdi-door-closed',
+            paginationSwitchUp: 'mdi-door-open',
+            refresh: 'mdi-refresh',
+            toggleOff: 'mdi-toggle-switch-off',
+            toggleOn: 'mdi-toggle-switch',
+            columns: 'mdi-table-column-remove',
+            detailOpen: 'mdi-plus',
+            detailClose: 'mdi-minus',
+            fullscreen: 'mdi-monitor-screenshot',
+            search: 'mdi-table-search',
+            clearSearch: 'mdi-trash-can-outline'
+        }
+    };
+
+    /**
+     * 表格相关的配置
+     **/
+    const table = {
+        classes: 'table table-bordered table-hover table-striped lyear-table',
+        // 请求地址
+        url: '{:url("?action=data")}',
+        // 唯一ID字段
+        uniqueId: 'id',
+        // 每行的唯一标识字段
+        idField: 'id',
+        // 是否启用点击选中行
+        clickToSelect: true,
+        // 是否显示详细视图和列表视图的切换按钮(clickToSelect同时设置为true时点击会报错)
+        // showToggle: true,
+        // 请求得到的数据类型
+        dataType: 'json',
+        // 请求方法
+        method: 'get',
+        // 工具按钮容器
+        toolbar: '#toolbar',
+        // 是否分页
+        pagination: true,
+        // 是否显示所有的列
+        showColumns: true,
+        // 是否显示刷新按钮
+        showRefresh: true,
+        // 显示图标
+        showButtonIcons: true,
+        // 显示文本
+        showButtonText: false,
+        // 显示全屏
+        showFullscreen: true,
+        // 开关控制分页
+        showPaginationSwitch: true,
+        // 总数字段
+        totalField: 'total',
+        // 当字段为 undefined 显示
+        undefinedText: '-',
+        // 排序方式
+        sortOrder: "asc",
+        ...icon,
+        ...pagination,
+        ...button
+    };
+
+    /**
+     * 用于演示的列信息
+     **/
+    const columns = [{
+        field: 'example',
+        checkbox: true,
+        // 列的宽度
+        width: 5,
+        // 宽度单位
+        widthUnit: 'rem'
+    }, {
+        field: 'id',
+        title: '编号',
+        // 使用[align]，[halign]和[valign]选项来设置列和它们的标题的对齐方式。
+        // h表示横向，v标识垂直
+        align: 'center',
+        // 是否作为排序列
+        sortable: true,
+        // 当列名称与实际名称不一致时可用
+        sortName: 'sortId',
+        switchable: false,
+        // 列的宽度
+        width: 8,
+        // 宽度单位
+        widthUnit: 'rem'
+    }, {
+        field: 'project_id',
+        align: 'center',
+        title: '项目名称',
+    }, {
+        field: 'path',
+        align: 'center',
+        title: '操作接口',
+    }, {
+        field: 'code',
+        align: 'center',
+        title: '地址',
+    }, {
+        field: 'create_time',
+        align: 'center',
+        title: '创建时间'
+    }, {
+        field: 'visit',
+        title: '请求次数',
+    }, {
+        field: 'operate',
+        title: '操作',
+        formatter: btnGroup,  // 自定义方法
+        events: {
+            'click .edit-btn': function (event, value, row, index) {
+                event.stopPropagation();
+                editUser(row);
+            },
+            'click .del-btn': function (event, value, row, index) {
+                event.stopPropagation();
+                delUser(row);
+            }
+        }
+    }];
+
+    // 自定义操作按钮
+    function btnGroup() {
+        let html =
+            '<a href="#!" class="btn btn-sm btn-default me-1 edit-btn" title="编辑" data-bs-toggle="tooltip"><i class="mdi mdi-pencil"></i></a>' +
+            '<a href="#!" class="btn btn-sm btn-default del-btn" title="删除" data-bs-toggle="tooltip"><i class="mdi mdi-window-close"></i></a>';
+        return html;
+    }
+
+    // 操作方法 - 编辑
+    function editUser(row) {
+        // 填充表单数据
+        $('#editProject').val(row.project_id);
+        $('#editAction').val(row.action);
+        $('#editCode').val(row.code);
+        $('#editCreateTime').val(row.create_time);
+
+        // 显示模态框
+        $('#exampleModalLive').modal('show');
+    }
+
+    // 操作方法 - 删除
+    function delUser() {
+        alert('信息删除成功');
+    }
+
+    function create() {
+        // 获取表单数据
+        var data = $('#add-form').serialize();
+        $.ajax({
+            type: 'POST',
+            url: '{:url("?action=save")}',
+            data: data,
+            success: function (data) {
+                if (data.code == 200) {
+                    alert('添加成功');
+                    // 关闭模态框
+                    $('#exampleModalLive').modal('hide');
+                } else {
+                    alert(data.msg);
+                }
+            }
+        });
+    }
+
+    $('table').bootstrapTable({
+        ...table,
+        // 自定义的查询参数
+        queryParams: function (params) {
+            return {
+                // 每页数据量
+                limit: params.limit,
+                // sql语句起始索引
+                offset: params.offset,
+                page: (params.offset / params.limit) + 1,
+                // 排序的列名
+                sort: params.sort,
+                // 排序方式 'asc' 'desc'
+                sortOrder: params.order
+            };
+        },
+        columns,
+        onLoadSuccess: function (data) {
+            $("[data-bs-toggle='tooltip']").tooltip();
+        }
+    });
+</script>
+</body>
+</html>

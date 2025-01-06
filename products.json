@@ -1,0 +1,43 @@
+{
+  "money": [
+    {
+      "title": "6 元",
+      "price": 6,
+      "value": 6
+    },
+    {
+      "title": "20 元",
+      "price": 19.5,
+      "value": 20
+    }
+  ],
+  "card": [
+    {
+      "title": "money",
+      "price": 1,
+      "value": 3
+    },
+    {
+      "title": "money",
+      "price": 2,
+      "value": 5
+    }
+  ],
+  "vip": [
+    {
+      "title": "money",
+      "price": 1,
+      "value": 3
+    },
+    {
+      "title": "money",
+      "price": 2,
+      "value": 5
+    },
+    {
+      "title": "money",
+      "price": 3,
+      "value": 7
+    }
+  ]
+}

@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta content="text/html; charset=UTF-8" http-equiv="Content-Type">
+    <meta content="IE=edge" http-equiv="X-UA-Compatible">
+    <meta content="width=device-width, initial-scale=1.0, user-scalable=0, minimal-ui" name="viewport">
+    <meta content="LightYear,LightYearAdmin,光年,后台模板,后台管理系统,光年HTML模板" name="keywords">
+    <meta content="Light Year Admin V5是一个基于Bootstrap v5.1.3的后台管理系统的HTML模板。" name="description">
+    <meta content="yinq" name="author">
+    <title>首页 - {$config.web_site_name}</title>
+    <link href="favicon.ico" rel="shortcut icon" type="image/x-icon">
+    <meta content="yes" name="apple-mobile-web-app-capable">
+    <meta content="yes" name="apple-touch-fullscreen">
+    <meta content="default" name="apple-mobile-web-app-status-bar-style">
+    <link href="__BASE__/css/materialdesignicons.min.css" rel="stylesheet" type="text/css">
+    <link href="__BASE__/css/bootstrap.min.css" rel="stylesheet" type="text/css">
+    <link href="__BASE__/css/animate.min.css" rel="stylesheet" type="text/css">
+    <link href="__BASE__/css/style.min.css" rel="stylesheet" type="text/css">
+
+    <!--对话框插件css-->
+    <link href="__BASE__/js/jquery-confirm/jquery-confirm.min.css" rel="stylesheet" type="text/css">
+    <link href="__BASE__/css/style.min.css" rel="stylesheet" type="text/css">
+    <style>
+        .lyear-blog-wrapper {
+            font-size: 14px;
+        }
+
+        .lyear-blog-wrapper a {
+            text-decoration: none;
+        }
+
+        .lyear-blog-wrapper a:not(.lyear-tag-cloud a),
+        .lyear-blog-footer a {
+            color: #4d5259;
+            -webkit-transition: color 0.5s, background-color 0.5s;
+            -o-transition: color 0.5s, background-color 0.5s;
+            transition: color 0.5s, background-color 0.5s;
+        }
+
+        .lyear-blog-wrapper a:hover,
+        .lyear-blog-footer a:hover {
+            color: var(--bs-primary);
+        }
+
+        .lyear-arc-meta {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            opacity: .7;
+        }
+
+        .lyear-arc-meta > li {
+            display: inline-block;
+            margin-right: 30px;
+        }
+
+        .lyear-arc-title {
+            font-weight: 500;
+            line-height: 1.7;
+        }
+
+        .lyear-arc-synopsis {
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        .lyear-arc {
+            background-color: #fff;
+            border: 1px solid #f0f0f0;
+        }
+
+        .lyear-arc-synopsis p:last-child {
+            margin-bottom: 0px;
+        }
+
+        /* 侧边栏 */
+        .lyear-widget-title {
+            font-size: 16px;
+            color: #4d5259;
+            position: relative;
+            margin: 0 0 25px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .lyear-widget-title:before {
+            content: "";
+            display: block;
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            border-bottom: 1px solid #eee;
+        }
+
+        .lyear-widget-title:after {
+            content: "";
+            display: block;
+            width: 35px;
+            z-index: 1;
+            position: relative;
+            margin: 15px auto 25px 0px;
+            border-bottom: 1px solid #007bff;
+        }
+
+        .lyear-widget ul,
+        .lyear-widget ol {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .lyear-widget ul li,
+        .lyear-widget ol li {
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+        }
+
+        .lyear-widget ul li:last-child,
+        .lyear-widget ol li:last-child {
+            border: 0;
+        }
+
+        .lyear-widget-hot-posts ul li {
+            border-bottom: 1px solid rgba(238, 238, 238, .7);
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+        }
+
+        .lyear-widget-hot-posts ul li span {
+            display: block;
+            margin-top: 5px;
+            opacity: .7;
+        }
+
+        .lyear-tag-cloud a {
+            line-height: 1.5;
+        }
+
+        .lyear-tag-cloud a:hover {
+            color: #fff;
+        }
+
+        /* 底部 */
+        .lyear-blog-footer {
+            color: #4d5259;
+            padding: 2.5rem 0;
+            text-align: center;
+            background-color: #fcfcfc;
+            border-top: .05rem solid #f0f0f0;
+        }
+
+        .lyear-blog-footer p:last-child {
+            margin-bottom: 0;
+        }
+    </style>
+
+    <style>
+        .recharge-amount li {
+            min-width: 110px;
+            cursor: pointer;
+            margin: 0px 5px 10px;
+            padding: 5px 15px;
+            color: #4d5259;
+            text-align: center;
+            border-radius: 5px;
+            -webkit-border-radius: 5px;
+            border: 3px solid transparent;
+            -webkit-box-shadow: 0 0 2px rgba(0, 0, 0, .175);
+            box-shadow: 0 0 2px rgba(0, 0, 0, .175);
+        }
+
+        .recharge-amount li.active {
+            border-color: var(--bs-purple);
+        }
+
+        .recharge-amount li input {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container-fluid" style="background-color: #F4F5FA">
+    <!--导航 开始-->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <img alt="" src="__BASE__/images/logo-sidebar.png">
+            </a>
+            <button aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation"
+                    class="navbar-toggler"
+                    data-bs-target="#navbarSupportedContent" data-bs-toggle="collapse" type="button">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarSupportedContent">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a aria-current="page" class="nav-link active" href="#"><i
+                                class="mdi mdi-home-variant-outline"></i>
+                            网站选项</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#"><i class="mdi mdi-file-outline"></i> 订单查询</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#"><i class="mdi mdi-send-outline mdi-rotate-315"></i> 投诉入口</a>
+                    </li>
+                </ul>
+                <div class="d-flex">
+                    <a href="#"><i class="mdi mdi-qqchat mdi-24px"></i></a>
+                </div>
+            </div>
+        </div>
+    </nav>
+    <!--导航 结束-->
+
+    <div class="lyear-blog-wrapper mt-3">
+        <div class="container">
+            <!--焦点图 开始-->
+            <div class="carousel slide" data-bs-ride="carousel" id="carouselExampleIndicators">
+                <div class="carousel-indicators">
+                    <button aria-current="true" aria-label="Slide 1" class="active"
+                            data-bs-slide-to="0"
+                            data-bs-target="#carouselExampleIndicators" type="button"></button>
+                    <button aria-label="Slide 2" data-bs-slide-to="1" data-bs-target="#carouselExampleIndicators"
+                            type="button"></button>
+                    <button aria-label="Slide 3" data-bs-slide-to="2" data-bs-target="#carouselExampleIndicators"
+                            type="button"></button>
+                </div>
+                <div class="carousel-inner">
+                    <div class="carousel-item active">
+                        <img alt="..." class="d-block w-100" src="__BASE__/images/gallery/1.jpg" style="height: 400px">
+                    </div>
+                    {volist name="carouselImages" id="vo" key="k"}
+                    <div class="carousel-item">
+                        <img alt="..." class="d-block w-100" src="/storage/{$vo}" style="height: 400px">
+                    </div>
+                    {/volist}
+                    <div class="carousel-item">
+                        <img alt="..." class="d-block w-100" src="__BASE__/images/gallery/2.jpg" style="height: 400px">
+                    </div>
+                    <div class="carousel-item">
+                        <img alt="..." class="d-block w-100" src="__BASE__/images/gallery/3.jpg" style="height: 400px">
+                    </div>
+                </div>
+                <!--这里因为图片宽度在100%时，高度太高了，这个固定图片高度，实际使用中可以根据自己图片高度无需写style-->
+                <button class="carousel-control-prev" data-bs-slide="prev" data-bs-target="#carouselExampleIndicators"
+                        type="button">
+                    <span aria-hidden="true" class="carousel-control-prev-icon"></span>
+                    <span class="visually-hidden">Previous</span>
+                </button>
+                <button class="carousel-control-next" data-bs-slide="next" data-bs-target="#carouselExampleIndicators"
+                        type="button">
+                    <span aria-hidden="true" class="carousel-control-next-icon"></span>
+                    <span class="visually-hidden">Next</span>
+                </button>
+            </div>
+            <!--焦点图 结束-->
+
+            <div class="pt-3">
+                <div class="row">
+                    <!--文章列表 开始-->
+                    <div class="col-xl-8">
+
+                        <div class="col-lg-12">
+                            <div class="card">
+                                <header class="card-header">
+                                    <div class="card-title">商品列表</div>
+                                </header>
+                                <div class="card-body">
+
+                                    <p>商品介绍：。</p>
+                                    <!--                                    循环商品列表-->
+                                    <ul class="list-inline recharge-amount">
+                                        {volist name="shop" id="vo"}
+                                        <li class="list-inline-item">
+                                            <input name="shop_id" type="radio" value="{$vo.id}"/>
+                                            <i class="mdi mdi-currency-btc fa-2x"></i>
+                                            <p>{$vo.name}</p>
+                                            <p>{$vo.money} 元</p>
+                                        </li>
+                                        {/volist}
+
+                                        <li class="list-inline-item">
+                                            <input name="amount" type="radio" value="158"/>
+                                            <i class="mdi mdi-currency-btc fa-2x"></i>
+                                            <p>1700个金币</p>
+                                            <p><span class="text-purple">158元</span> <small><s class="text-lighter">170元</s></small>
+                                            </p>
+                                        </li>
+                                    </ul>
+
+                                    <button class="btn btn-default" id="getChose">获取选中值</button>
+                                    <pre class="mt-3" id="console"></pre>
+
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                    <!--文章列表 结束-->
+
+                    <!--侧边栏 开始-->
+                    <div class="col-xl-4">
+                        <div class="lyear-blog-sidebar">
+                            <!-- 热门文章 -->
+                            <aside class="lyear-widget lyear-widget-hot-posts mb-4">
+                                <div class="lyear-widget-title">商铺公告</div>
+                                <div class="alert alert-warning" role="alert">
+                                    {$config.web_site_notice}
+                                </div>
+                            </aside>
+
+                        </div>
+                    </div>
+                    <!--侧边栏 结束-->
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+<footer class="lyear-blog-footer">
+    <p>博客基于 <a href="https://www.getbootstrap.cn/" target="_blank">Bootstrap 5</a> by <a
+            href="http://www.bixiaguangnian.com" target="_blank">笔下光年</a>。</p>
+    <p>
+        <a href="#">返回顶部</a>
+    </p>
+</footer>
+<script src="__BASE__/js/jquery.min.js" type="text/javascript"></script>
+<script src="__BASE__/js/popper.min.js" type="text/javascript"></script>
+<script src="__BASE__/js/bootstrap.min.js" type="text/javascript"></script>
+<script src="__BASE__/js/main.min.js" type="text/javascript"></script>
+
+<!--对话框插件js-->
+<script src="__BASE__/js/jquery-confirm/jquery-confirm.min.js" type="text/javascript"></script>
+<script src="__BASE__/js/main.min.js" type="text/javascript"></script>
+<script type="text/javascript">
+    $(document).ready(function () {
+        var myCarousel = document.getElementById('carouselExampleIndicators');
+        var carousel = new bootstrap.Carousel(myCarousel, {
+            interval: 2000,
+            wrap: true
+        });
+        $(document).on('click', '.recharge-amount li', function () {
+            $(this).addClass('active').siblings().removeClass('active');
+            $(this).siblings().find('input').prop('checked', 0);
+            $(this).find('input').prop('checked', 1);
+        });
+
+        $('#getChose').on('click', function () {
+            var amount = $('input[name="amount"]:checked').val();
+            if ((typeof (amount) == 'undefined')) {
+                amount = '您未选择充值金额';
+            }
+            $('#console').append(amount + '\n');
+        });
+    });
+    //发起服务器请求获取公告
+    $.ajax({
+        type: "POST",
+        url: "{:url('api/get_notice')}",
+        data: {code: '{$code}'},
+        dataType: "json",
+        success: function (data) {
+            if (data.code === 200) {
+                $.alert({
+                    title: '网站公告',
+                    icon: 'mdi mdi-alert',
+                    type: 'green',
+                    content: data.data,
+                });
+            } else {
+                $.alert({
+                    title: '网站公告',
+                    icon: 'mdi mdi-alert',
+                    type: 'red',
+                    content: '获取公告失败建议刷新或稍后再次打开' + data.msg,
+                });
+            }
+        },
+        error: function (data) {
+            $.alert({
+                title: '网站公告',
+                icon: 'mdi mdi-alert',
+                type: 'red',
+                content: '无法加载公告'
+            });
+        }
+    })
+</script>
+</body>
+</html>

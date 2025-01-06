@@ -1,0 +1,169 @@
+{include file="public/header" /}
+<style>
+    .recharge-amount li {
+        min-width: 110px;
+        cursor: pointer;
+        margin: 0px 5px 10px;
+        padding: 5px 15px;
+        color: #4d5259;
+        text-align: center;
+        border-radius: 5px;
+        -webkit-border-radius: 5px;
+        border: 3px solid transparent;
+        -webkit-box-shadow: 0 0 2px rgba(0, 0, 0, .175);
+        box-shadow: 0 0 2px rgba(0, 0, 0, .175);
+    }
+
+    .recharge-amount li.active {
+        border-color: var(--bs-purple);
+    }
+
+    .recharge-amount li input {
+        display: none;
+    }
+
+    .badge-outline-default::before {
+        background-color: #f5f6f7;
+    }
+
+    .list-chose span {
+        cursor: pointer;
+        background-color: #fff;
+        padding-right: 16px;
+        -webkit-transition: .2s linear;
+        transition: .2s linear
+    }
+
+    .list-chose span input {
+        display: none;
+    }
+
+    .list-chose span:hover,
+    .list-chose span.active {
+        border-color: var(--bs-primary);
+    }
+
+    .list-chose span.active:after {
+        font-family: 'Material Design Icons';
+        content: "\F012C";
+        width: 14px;
+        height: 14px;
+        display: inline-block;
+        -wekit-border-radius: 0 0 0 14px;
+        border-radius: 0 0 0 14px;
+        position: absolute;
+        top: 0px;
+        right: 0px;
+        background-color: var(--bs-primary);
+        color: #fff;
+    }
+</style>
+
+<div class="row">
+
+    <div class="col-lg-12">
+        <div class="card">
+            <header class="card-header">
+                <div class="card-title">充值有优惠~！</div>
+            </header>
+            <div class="card-body">
+
+                <p>常见的选择充值金额功能。</p>
+                <ul class="list-inline recharge-amount">
+                    <!--                    循环product-->
+                    {volist name="product" id="item"}
+                    <li class="list-inline-item">
+                        <input name="amount" type="radio" value="{$item.price}"/>
+                        <i class="mdi mdi-currency-btc fa-2x"></i>
+                        <p>{$item.title}</p>
+                        <p>{$item.price}元</p>
+                    </li>
+                    {/volist}
+
+                    <li class="list-inline-item">
+                        <label>
+                            <input name="amount" type="radio" value="158"/>
+                        </label>
+                        <i class="mdi mdi-currency-btc fa-2x"></i>
+                        <p>1700个金币</p>
+                        <p><span class="text-purple">158元</span> <small><s class="text-lighter">170元</s></small></p>
+                    </li>
+                </ul>
+
+                <div class="mb-3">
+                    <p class="list-chose">
+                        <span class="badge badge-outline-default active"><input checked name="deploy"
+                                                                                type="radio"
+                                                                                value="alipay"/>支付宝支付</span>
+                        <span class="badge badge-outline-default"><input name="deploy" type="radio" value="wxpay"/>微信支付</span>
+                        <span class="badge badge-outline-default"><input name="deploy" type="radio" value="qqpay"/>QQ支付</span>
+                    </p>
+                </div>
+
+                <button class="btn btn-default" id="getChose">发起订单</button>
+                <pre class="mt-3" id="console"></pre>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+{include file="public/footer" /}
+<script type="text/javascript">
+    $(document).ready(function () {
+        $(document).on('click', '.recharge-amount li', function () {
+            $(this).addClass('active').siblings().removeClass('active');
+            $(this).siblings().find('input').prop('checked', 0);
+            $(this).find('input').prop('checked', 1);
+        });
+
+        $(document).on('click', '.list-chose span', function () {
+            $(this).addClass('active').siblings().removeClass('active');
+            $(this).siblings().find('input').prop('checked', 0);
+            $(this).find('input').prop('checked', 1);
+        });
+
+        $('#getChose').on('click', function () {
+            var amount = $('input[name="amount"]:checked').val();
+            if ((typeof (amount) == 'undefined')) {
+                amount = '您未选择充值金额';
+                $.notify({
+                    message: '请选择充值类型',
+                }, {
+                    type: 'danger',
+                    placement: {
+                        from: 'top',
+                        align: 'right'
+                    },
+                    z_index: 10800,
+                    delay: 1500,
+                    animate: {
+                        enter: 'animate__animated animate__shakeX',
+                        exit: 'animate__animated animate__fadeOutDown'
+                    }
+                });
+                $('#password').val('');
+                $("#captcha").click();
+
+            }
+            $('#console').append(amount + '\n');
+            $.ajax({
+                url: "{:url('submit')}",
+                type: 'POST',
+                dataType: 'json',
+                data: {
+                    money: amount,
+                    type: $('input[name="deploy"]:checked').val()
+                },
+                success: function (data) {
+                    if (data.code === 1) {
+                        $('#console').append(data.data.order_sn + '\n');
+                    } else {
+                        $('#console').append(data.msg + '\n');
+                    }
+                }
+            })
+        });
+    });
+</script>

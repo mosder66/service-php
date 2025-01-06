@@ -1,0 +1,142 @@
+{include file="public/header" /}
+
+<div class="row">
+
+    <div class="col-lg-12">
+        <div class="card">
+            <header class="card-header">
+                <div class="card-title">卡密创建</div>
+            </header>
+            <div class="card-body">
+
+                <p>单次生成最大数量为1000张，请使用时注意个人额度</p>
+                <p>我的额度：{$data.admin.card}张</p>
+                <form action="#!" id="example-from-1" method="post">
+                    <div class="mb-3">
+                        <label class="form-label" for="nameOne">请输入数量</label>
+                        <input class="form-control" id="nameOne" name="number" placeholder="输入框" type="text"
+                               value="10"/>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="passwordOne">请输入面值</label>
+                        <input class="form-control" id="passwordOne" name="value" placeholder="面值" type="text"
+                               value="7"/>
+                        <small class="form-text">单位为天或次（时长卡为天，次数卡为次）</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="typeOne">请选择项目</label>
+                        <select class="form-select" id="typeOne" name="project">
+                            {volist name="data.project" id="project"}
+                            <option value="{$project.id}">{$project.name}</option>
+                            {/volist}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="exampleSwitchOne">卡密状态</label>
+                        <div class="form-controls">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" id="exampleSwitchOne" name="status" type="checkbox"
+                                       value="1">
+                                <label class="form-check-label" for="exampleSwitchOne"></label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3 col-md-12">
+                        <label class="form-label">卡密类型</label>
+                        <div class="form-controls">
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" id="loveOne" name="type" type="radio" value="0">
+                                <label class="form-check-label" for="loveOne">时长</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" id="loveTwo" name="type" type="radio" value="1">
+                                <label class="form-check-label" for="loveTwo">次数</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3 col-md-12">
+                        <label class="form-label" for="desc">备注</label>
+                        <textarea class="form-control" id="desc" name="notes" placeholder="请输入内容"></textarea>
+                    </div>
+                    <div class="col-md-12">
+                        <button class="btn btn-primary" onclick="send()" type="button">立即提交</button>
+                        <button class="btn btn-default" type="reset">重 置</button>
+                    </div>
+
+                </form>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+{include file="public/footer" /}
+
+
+<script>
+    function send() {
+        var data = $("#example-from-1").serialize();
+        console.log(data); // 打印表单数据，用于调试
+        $.ajax({
+            type: "post",
+            url: "{:url('add')}",
+            data: data,
+            dataType: 'json',
+            success: function (res) {
+                if (res.code == 200) {
+                    $.notify({
+                        message: '操作成功请勿重新提交',
+                    }, {
+                        type: 'success',
+                        placement: {
+                            from: 'top',
+                            align: 'right'
+                        },
+                        z_index: 10800,
+                        delay: 1500,
+                        animate: {
+                            enter: 'animate__animated animate__fadeInUp',
+                            exit: 'animate__animated animate__fadeOutDown'
+                        }
+                    });
+                } else {
+                    $.notify({
+                        message: '错误原因：' + res.msg,
+                    }, {
+                        type: 'danger',
+                        placement: {
+                            from: 'top',
+                            align: 'right'
+                        },
+                        z_index: 10800,
+                        delay: 1500,
+                        animate: {
+                            enter: 'animate__animated animate__shakeX',
+                            exit: 'animate__animated animate__fadeOutDown'
+                        }
+                    });
+                }
+            },
+            error: function (jqXHR, textStatus, errorThrown) {
+                $.notify({
+                    message: '请求失败：' + textStatus + ' - ' + errorThrown,
+                }, {
+                    type: 'danger',
+                    placement: {
+                        from: 'top',
+                        align: 'right'
+                    },
+                    z_index: 10800,
+                    delay: 1500,
+                    animate: {
+                        enter: 'animate__animated animate__shakeX',
+                        exit: 'animate__animated animate__fadeOutDown'
+                    }
+                });
+            }
+        });
+    }
+</script>
+
