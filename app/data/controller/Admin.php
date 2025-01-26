@@ -20,6 +20,7 @@ use app\admin\model\ShopGoods;
 use app\admin\model\SystemConfig;
 use app\admin\model\User;
 use app\admin\model\UserLogs;
+use app\admin\model\Version;
 use Exception;
 use think\db\exception\DataNotFoundException;
 use think\db\exception\DbException;
@@ -367,18 +368,36 @@ class Admin
                 'user_type' => '0'
             ];
             $clocking->save($newRecord);
+            $adminModel = new \app\admin\model\Admin();
+            $info = $adminModel->where('id', $userId)->find();
+            $adminModel->save(['raffle' => $info['raffle'] + 1]);
             return returnJson(200, '签到成功');
         }
     }
 
+    /**
+     * 抽奖
+     * @return Json
+     * @throws DataNotFoundException
+     * @throws DbException
+     * @throws ModelNotFoundException
+     */
     public function raffle(): Json
     {
-        $notice = '谢谢回顾';
+        $userId = getUserIdByToken();
+        $adminModel = new \app\admin\model\Admin();
+        $user = $adminModel->where('id', $userId)->find();
+        if ($user['raffle'] <= 0) {
+            return returnJson(400, '抽奖次数不足');
+        }else {
+            $user->raffle -= 1;
+            $user->save();
+        }
         $prizeList = [
-            1 => 1, //一等奖中奖概率10%
-            2 => 50,//二等奖中奖概率50%
-            3 => 20,//三等奖中奖概率20%
-            4 => 20//四等奖中奖概率20%
+            1 => 1, // 一等奖中奖概率10%
+            2 => 50, // 二等奖中奖概率50%
+            3 => 20, // 三等奖中奖概率20%
+            4 => 0.0001, // 四等奖中奖概率20%
         ];
 
         $prizeName = [
@@ -387,19 +406,29 @@ class Admin
             3 => '三等奖',
             4 => '四等奖',
         ];
-//奖项的设置和概率可以手动设置化;
+
+        // 奖项的设置和概率可以手动设置化
         $total = array_sum($prizeList);
 
+        $randNumber = mt_rand(1, $total);
+        $prizeIndex = null;
+
         foreach ($prizeList as $key => $value) {
-            $randNumber = mt_rand(1, $total);
             if ($randNumber <= $value) {
-                $notice = $prizeName[$key];
+                $prizeIndex = $key;
                 break;
             } else {
-                $total -= $value;
+                $randNumber -= $value;
             }
         }
-        return returnJson(200, '中奖通知', ['prize' => $notice]);
+
+        if ($prizeIndex === null) {
+            return returnJson(400, '未中奖', ['prize' => '谢谢回顾']);
+        }
+
+        $prizeLabel = $prizeName[$prizeIndex];
+
+        return returnJson(200, '中奖通知', ['index' => $prizeIndex, 'label' => $prizeLabel]);
     }
 
     public function refreshToken(): Json
@@ -775,6 +804,8 @@ class Admin
                 'card_num' => $input['card_num'] ?? 0,
                 'secure_type' => $input['secure_type'] ?? "0",
                 'secure_key' => $input['secure_key'] ?? "123456",
+                'key'=>generateRandomString(32),
+                'sign'=>'n'
             ];
             $project->save($idata);
         }
@@ -1482,6 +1513,70 @@ class Admin
                 "pageSize" => 10,
             ];//分页
             return returnJson(200, '获取成功', $res);
+        }
+    }
+
+    public function getVersion()
+    {
+        $versionModel = new Version();
+        $input = input();
+        // 构建查询条件
+        $query = $versionModel->where('admin_id', getUserIdByToken())->order('id', 'desc');
+
+        // 根据传入的 card 参数进行模糊匹配
+        if (!empty($input['version'])) {
+            $query->where('version', 'like', '%' . $input['version'] . '%');
+        }
+
+        // 根据传入的 status 参数进行精确匹配
+        if (isset($input['status']) && $input['status'] !== '') {
+            $query->where('status', $input['status']);
+        }
+
+        // 获取分页参数
+        $page = isset($input['page']) ? intval($input['page']) : 1;
+        $pageSize = isset($input['limit']) ? intval($input['limit']) : 10;
+
+        // 执行查询并分页
+        $data = $query->paginate([
+            'list_rows' => $pageSize,
+            'page' => $page,
+        ]);
+
+        // 构建响应数据
+        $res = [
+            'list' => $data->items(),
+            'total' => $data->total(),
+            'pageSize' => $pageSize,
+            'currentPage' => $page,
+        ];
+
+        return returnJson(200, '获取成功', $res);
+    }
+
+    public function saveVersion(): Json
+    {
+        $input = input();
+        $notice = new Version();
+        if (isset($input['id'])) {
+            $data = $notice->where('admin_id', getUserIdByToken())->find($input['id']);
+            if (!$data) {
+                return returnJson(400, '数据不存在');
+            }
+            $data->save($input);
+            return returnJson(200, '保存成功');
+        } else {
+            //id不存在则为新增数据
+            $notice->create([
+                'admin_id' => getUserIdByToken(),
+                'version' => $input['version']??'0',
+                'status' => $input['status']??'0',
+                'name' => $input['name']??'0',
+                'type' => $input['type']??'0',
+                'describe' => $input['describe']??'0',
+                'project_id' => $input['project_id']??'0'
+            ]);
+            return returnJson(200, '添加成功');
         }
     }
 }

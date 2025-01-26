@@ -12,10 +12,12 @@ use app\admin\model\Notice;
 use app\admin\model\Project;
 use app\admin\model\User;
 use app\admin\model\VerifyCode;
+use app\api\validate\Param;
 use Exception;
 use think\db\exception\DataNotFoundException;
 use think\db\exception\DbException;
 use think\db\exception\ModelNotFoundException;
+use think\exception\ValidateException;
 use think\response\Json;
 
 class Index
@@ -58,18 +60,22 @@ class Index
 
         //参数处理-》对参数进行解密
         if ($projectData['secure_type'] == '2') {
+            if (!isset($input['data'])) out($projectData->toArray(), 400, 'data参数为空', []);
             $inp = inp($input['data'], $projectData);
         } elseif ($projectData['secure_type'] == '1') {
-            $inp = inp($input['data'], $projectData);
+            if (!isset($input['data'])) out($projectData->toArray(), 400, 'data参数为空', []);
+//            $inp = inp($input['data'], $projectData);
+            $inp = compatible($input['data'], $projectData->toArray());
         } else {
             $inp = $input;
         }
 
         //数据有效性判断
         if ($projectData['data_valid'] != 0) {
+            if (!isset($inp['time'])) out($projectData->toArray(), 400, 'time参数为空', []);
             $time = $inp['time'] + $projectData['data_valid'];
             if ($time - time() < 0) {
-                return out($projectData->toArray(), 400, '数据校验失败', []);
+                return out($projectData->toArray(), 400, '数据有效性已过期', []);
             }
         }
 
@@ -84,9 +90,22 @@ class Index
                 return out($projectData->toArray(), 400, '签名错误', []);
             }
         }
+//        if ($projectData['login_type'] == 0) {
+//            return out($projectData->toArray(), 400, '项目未开启登录', []);
+//        } elseif ($projectData['login_type'] == 1) {
+//            if ($apiData['path'] != 'cardLogin') {
+//                return out($projectData->toArray(), 400, '登录模式错误', []);
+//            }
+//        } elseif ($projectData['login_type'] == 2) {
+//            if ($apiData['path'] != 'userLogin') {
+//                return out($projectData->toArray(), 400, '登录模式错误', []);
+//            }
+//        }
 
         //接口处理
         return match ($apiData['path']) {
+            //测试接口
+            'test' => $this->test($inp, $projectData),
             //公告
             'notice' => $this->getNotice($inp, $projectData),
             //卡密登录
@@ -133,6 +152,15 @@ class Index
             'userRecharge' => $this->userRecharge($inp, $projectData),
             //卡密充值
             'userPic' => $this->userPic($inp, $projectData),
+            // 兼容处理
+            'compatible' => match (input('api')) {
+                'kmlogon', 'cardLogin' => $this->cardLogin($inp, $projectData),
+                'notice' => $this->getNotice($inp, $projectData),
+                'kmunmachine' => $this->cardLogout($inp, $projectData),
+                //卡密登录
+                // 其他兼容处理可以继续添加
+                default => out($projectData->toArray(), 400, '未找到兼容的 API', input()),
+            },
             default => out($projectData->toArray(), 400, '后台配置有误', []),
         };
     }
@@ -169,7 +197,7 @@ class Index
             }
 
             $noticeData = $query->select();
-            return out($config->toArray(), 200, '公告获取成功', $noticeData);
+            return out($config->toArray(), 200, '公告获取成功', $noticeData->toArray());
         }
     }
 
@@ -184,6 +212,7 @@ class Index
      */
     function cardLogin($in, $config): Json|array|string
     {
+//        return json($in);
         $cards = $in['card'] ?? '';
         $mac = $in['mac'] ?? '';
         if (empty($cards) && empty($mac)) {
@@ -214,16 +243,25 @@ class Index
                 }
             }
         }
-
-        if ($cardData['start_time'] !== null) {
-            if ($cardData['end_time'] < time()) {
-                return out($config->toArray(), 400, '卡密已过期');
-            }
-            //计算卡密面值时间，单位为天得到时间戳
+//        if ($cardData['start_time'] != null) {
+//            if ($cardData['end_time'] < time()) {
+//                return out($config->toArray(), 400, '卡密已过期');
+//            }
+//            //计算卡密面值时间，单位为天得到时间戳
+//            $end_time = $cardData['value'] * 86400;
+//            $cardData->end_time = time() + $end_time;
+//            $cardData->start_time = time();
+//            $cardData->save();
+//
+//        }
+        if (is_null($cardData['start_time'])) {
+            // 计算卡密面值时间，单位为天得到时间戳
             $end_time = $cardData['value'] * 86400;
             $cardData->end_time = time() + $end_time;
             $cardData->start_time = time();
             $cardData->save();
+        } elseif ($cardData['end_time'] < time()) {
+            return out($config->toArray(), 400, '卡密已过期');
         }
         $token = generateRandomString(32);
         //判断是否存在设备，如果不存在开启登录设备记录,如果存在就更新心跳
@@ -262,12 +300,12 @@ class Index
      * 卡密退出
      * @param $in
      * @param $config
-     * @return array|string|Json
+     * @return array|string
      * @throws DataNotFoundException
      * @throws DbException
      * @throws ModelNotFoundException
      */
-    private function cardLogout($in, $config)
+    private function cardLogout($in, $config): array|string
     {
         $card = new Card();
         $logs = new Logs();
@@ -331,6 +369,16 @@ class Index
      */
     function userLogin($in, $config): Json|array|string
     {
+        try {
+            validate(Param::class)->scene('userLogin')->check([
+                'username' => $in['username'] ?? null,
+                'password' => $in['password'] ?? null,
+                'mac' => $in['mac'] ?? null
+            ]);
+        } catch (ValidateException $e) {
+            return out($config->toArray(), 400, $e->getMessage());
+        }
+        if (empty($in['username']) || empty($in['password']) || empty($in['mac'])) return out($config->toArray(), -200);
         $user = new User();
         $logs = new Logs();
         $userData = $user->where(['username' => $in['username'], 'project_id' => $config['id'], 'admin_id' => $config['admin_id']])->find();
@@ -729,4 +777,15 @@ class Index
         $userData->update(['pic' => $inp['pic']]);
         return out($projectData->toArray(), 200, '修改成功');
     }
+
+    private function test(mixed $inp, mixed $projectData)
+    {
+        $res = $inp;
+        return out($projectData->toArray(), 200, '测试成功', $res);
+    }
+
+
+
+
+    //兼容接口--------------------------
 }
