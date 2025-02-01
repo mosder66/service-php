@@ -14,4 +14,9 @@ class Card extends Model
     use SoftDelete;
 
     protected $deleteTime = 'delete_time';
+
+    public function projectName(): \think\model\relation\BelongsTo
+    {
+        return $this->belongsTo(Project::class, 'project_id', 'id');
+    }
 }

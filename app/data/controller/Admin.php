@@ -33,6 +33,7 @@ class Admin
 {
     public function index(): string
     {
+//        return phpinfo();
         return request()->ip();
     }
 
@@ -847,16 +848,23 @@ class Admin
         return returnJson(200, '删除成功');
     }
 
+    /**
+     * @throws DbException
+     */
     public function getCardList(): Json
     {
         $card = new Card();
         $input = input();
         // 构建查询条件
-        $query = $card->where('admin_id', getUserIdByToken())->order('id', 'desc');
+        $query = $card->with('projectName')->where('admin_id', getUserIdByToken())->order('id', 'desc');
 
         // 根据传入的 card 参数进行模糊匹配
         if (!empty($input['card'])) {
             $query->where('card', 'like', '%' . $input['card'] . '%');
+        }
+        // 根据传入的 project_id 参数进行精确匹配
+        if (!empty($input['project_id'])) {
+            $query->where('project_id', $input['project_id']);
         }
 
         // 根据传入的 status 参数进行精确匹配
@@ -874,7 +882,6 @@ class Admin
             'page' => $page,
         ]);
 
-        // 构建响应数据
         $res = [
             'list' => $data->items(),
             'total' => $data->total(),
@@ -1065,15 +1072,41 @@ class Admin
         ];
         return returnJson(200, '获取成功', $res);
     }
-
     public function getApiList(): Json
     {
         $input = input();
         $api = new Apis();
-        $data = $api->where('admin_id', getUserIdByToken())->with(['actionLabel', 'projectName'])->order('id', 'desc')->select();
+        $query = $api->where('admin_id', getUserIdByToken())->with(['actionLabel', 'projectName'])->order('id', 'desc');
+
+        // 根据传入的 name 参数进行模糊匹配
+        if (!empty($input['name'])) {
+            $query->where('code', $input['name']);
+        }
+
+        // 根据传入的 project_id 参数进行精确匹配
+        if (!empty($input['project_id'])) {
+            $query->where('project_id', $input['project_id']);
+        }
+
+        // 根据传入的 status 参数进行精确匹配
+        if (isset($input['status']) && $input['status'] !== '') {
+            $query->where('status', $input['status']);
+        }
+
+        // 获取分页参数
+        $page = isset($input['currentPage']) ? intval($input['currentPage']) : 1;
+        $pageSize = isset($input['pageSize']) ? intval($input['pageSize']) : 10;
+
+        // 执行查询并分页
+        $data = $query->paginate([
+            'list_rows' => $pageSize,
+            'page' => $page,
+        ]);
+
+
         // 获取配置数组
         $config = config('web.uapi');
-        foreach ($data as $item) {
+        $list = array_map(function ($item) use ($config) {
             $item->api = [];
             $uapi = $item->uapi ?? []; // 使用临时变量
             foreach ($config as $value) {
@@ -1095,16 +1128,56 @@ class Admin
                 $item->project_name = null;
             }
             $item->uapi = $uapi; // 将修改后的数组赋值回去
-        }
+            return $item;
+        }, $data->items());
         $res = [
-            'list' => $data,
-            'total' => $data->count(),
-            "pageSize" => 10,
-            "currentPage" => 1
+            'list' => $list,
+            'total' => $data->total(),
+            'pageSize' => $pageSize,
+            'currentPage' => $page,
         ];
 
         return returnJson(200, '获取成功', $res);
     }
+//    public function getApiList(): Json
+//    {
+//        $input = input();
+//        $api = new Apis();
+//        $data = $api->where('admin_id', getUserIdByToken())->with(['actionLabel', 'projectName'])->order('id', 'desc')->select();
+//        // 获取配置数组
+//        $config = config('web.uapi');
+//        foreach ($data as $item) {
+//            $item->api = [];
+//            $uapi = $item->uapi ?? []; // 使用临时变量
+//            foreach ($config as $value) {
+//                $uapi[] = [
+//                    'url' => $value['url'] . $item['code'],
+//                    'label' => $value['label']
+//                ];
+//            }
+//            // 添加 Action 模型中的 label 字段
+//            if ($item->actionLabel) {
+//                $item->action_label = $item->actionLabel->label;
+//            } else {
+//                $item->action_label = null;
+//            }
+//            // 添加 Project 模型中的 name 字段
+//            if ($item->projectName) {
+//                $item->project_name = $item->projectName->name;
+//            } else {
+//                $item->project_name = null;
+//            }
+//            $item->uapi = $uapi; // 将修改后的数组赋值回去
+//        }
+//        $res = [
+//            'list' => $data,
+//            'total' => $data->count(),
+//            "pageSize" => 10,
+//            "currentPage" => 1
+//        ];
+//
+//        return returnJson(200, '获取成功', $res);
+//    }
 
     public function createApi(): Json
     {
