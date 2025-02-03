@@ -18,6 +18,7 @@ use app\admin\model\Rank;
 use app\admin\model\ShopConfig;
 use app\admin\model\ShopGoods;
 use app\admin\model\User;
+use DateTime;
 use Exception;
 use think\db\exception\DataNotFoundException;
 use think\db\exception\DbException;
@@ -54,13 +55,17 @@ class Admin
 //                return returnJson(400, '登录过于频繁，请5分钟后再试');
 //            }
             $token = signToken($check);
+            // 获取当前时间并添加 7 天
+            $now = new DateTime();
+            $now->modify('+7 days');
+            $expires = $now->format('Y/m/d H:i:s');
             $data = [
                 'avatar' => $check['avatar'],
                 'username' => "admin",
                 'nickname' => "小铭",
                 'accessToken' => $token,
                 'refreshToken' => "eyJhbGciOiJIUzUxMiJ9.adminRefresh",
-                'expires' => "2030/10/30 00:00:00",
+                'expires' => $expires
             ];
             $request = [
                 'userid' => $check['id'],
