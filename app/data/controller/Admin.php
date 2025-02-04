@@ -17,10 +17,8 @@ use app\admin\model\Project;
 use app\admin\model\Rank;
 use app\admin\model\ShopConfig;
 use app\admin\model\ShopGoods;
-use app\admin\model\SystemConfig;
 use app\admin\model\User;
-use app\admin\model\UserLogs;
-use app\admin\model\Version;
+use DateTime;
 use Exception;
 use think\db\exception\DataNotFoundException;
 use think\db\exception\DbException;
@@ -36,6 +34,7 @@ class Admin
 {
     public function index(): string
     {
+//        return phpinfo();
         return request()->ip();
     }
 
@@ -52,17 +51,21 @@ class Admin
                 ->where('create_time', '>=', $fiveMinutesAgo)
                 ->find();
 
-            if ($recentLog) {
-                return returnJson(400, '登录过于频繁，请5分钟后再试');
-            }
+//            if ($recentLog) {
+//                return returnJson(400, '登录过于频繁，请5分钟后再试');
+//            }
             $token = signToken($check);
+            // 获取当前时间并添加 7 天
+            $now = new DateTime();
+            $now->modify('+7 days');
+            $expires = $now->format('Y/m/d H:i:s');
             $data = [
                 'avatar' => $check['avatar'],
                 'username' => "admin",
                 'nickname' => "小铭",
                 'accessToken' => $token,
                 'refreshToken' => "eyJhbGciOiJIUzUxMiJ9.adminRefresh",
-                'expires' => "2030/10/30 00:00:00",
+                'expires' => $expires
             ];
             $request = [
                 'userid' => $check['id'],
@@ -79,13 +82,6 @@ class Admin
         } else {
             return returnJson(400, '账号或密码错误');
         }
-    }
-
-    public function getConfig(): Json
-    {
-        $notice = new SystemConfig();
-        $data = $notice->order('id', 'desc')->limit(1)->find();
-        return returnJson(200, '获取成功', $data->toArray());
     }
 
     public function register(): Json
@@ -219,8 +215,8 @@ class Admin
                 $token = signToken($admin);
                 $data = [
                     'avatar' => $admin['avatar'],
-                    'username' => $admin['username'] ?? "admin",
-                    'nickname' => $admin['nickname'] ?? "易利云平台",
+                    'username' => "admin",
+                    'nickname' => "小铭",
                     'accessToken' => $token,
                     'refreshToken' => "eyJhbGciOiJIUzUxMiJ9.adminRefresh",
                     'expires' => "2030/10/30 00:00:00",
@@ -368,36 +364,18 @@ class Admin
                 'user_type' => '0'
             ];
             $clocking->save($newRecord);
-            $adminModel = new \app\admin\model\Admin();
-            $info = $adminModel->where('id', $userId)->find();
-            $adminModel->save(['raffle' => $info['raffle'] + 1]);
             return returnJson(200, '签到成功');
         }
     }
 
-    /**
-     * 抽奖
-     * @return Json
-     * @throws DataNotFoundException
-     * @throws DbException
-     * @throws ModelNotFoundException
-     */
     public function raffle(): Json
     {
-        $userId = getUserIdByToken();
-        $adminModel = new \app\admin\model\Admin();
-        $user = $adminModel->where('id', $userId)->find();
-        if ($user['raffle'] <= 0) {
-            return returnJson(400, '抽奖次数不足');
-        }else {
-            $user->raffle -= 1;
-            $user->save();
-        }
+        $notice = '谢谢回顾';
         $prizeList = [
-            1 => 1, // 一等奖中奖概率10%
-            2 => 50, // 二等奖中奖概率50%
-            3 => 20, // 三等奖中奖概率20%
-            4 => 0.0001, // 四等奖中奖概率20%
+            1 => 1, //一等奖中奖概率10%
+            2 => 50,//二等奖中奖概率50%
+            3 => 20,//三等奖中奖概率20%
+            4 => 20//四等奖中奖概率20%
         ];
 
         $prizeName = [
@@ -406,29 +384,19 @@ class Admin
             3 => '三等奖',
             4 => '四等奖',
         ];
-
-        // 奖项的设置和概率可以手动设置化
+//奖项的设置和概率可以手动设置化;
         $total = array_sum($prizeList);
 
-        $randNumber = mt_rand(1, $total);
-        $prizeIndex = null;
-
         foreach ($prizeList as $key => $value) {
+            $randNumber = mt_rand(1, $total);
             if ($randNumber <= $value) {
-                $prizeIndex = $key;
+                $notice = $prizeName[$key];
                 break;
             } else {
-                $randNumber -= $value;
+                $total -= $value;
             }
         }
-
-        if ($prizeIndex === null) {
-            return returnJson(400, '未中奖', ['prize' => '谢谢回顾']);
-        }
-
-        $prizeLabel = $prizeName[$prizeIndex];
-
-        return returnJson(200, '中奖通知', ['index' => $prizeIndex, 'label' => $prizeLabel]);
+        return returnJson(200, '中奖通知', ['prize' => $notice]);
     }
 
     public function refreshToken(): Json
@@ -450,19 +418,19 @@ class Admin
     public function dashboard(): Json
     {
         $user = new User();
-        $userModel = $user->where('admin_id', getUserIdByToken())->count();
+        $data = $user->where('admin_id', getUserIdByToken())->count();
         $project = new Project();
-        $projectModel = $project->where('admin_id', getUserIdByToken())->count();
+        $data2 = $project->where('admin_id', getUserIdByToken())->count();
         $card = new Card();
-        $cardModel = $card->where('admin_id', getUserIdByToken())->count();
+        $data3 = $card->where('admin_id', getUserIdByToken())->count();
         $order = new Order();
-        $orderModel = $order->where('admin_id', getUserIdByToken())->count();
-        $feedback = new Feedback();
+        $data4 = $order->where('admin_id', getUserIdByToken())->count();
+
 
         // 获取 card 总数
-        $totalCards = $cardModel;
+        $totalCards = $data3;
         //获取用户总数
-        $totalUsers = $userModel;
+        $totalUsers = $data;
 
         // 获取 start_time 不为空的 card 数量
         $nonEmptyStartTimeCards = $card->whereNotNull('start_time')->count();
@@ -529,31 +497,6 @@ class Admin
             }
         }
 
-        // 统计每个项目的卡片数量、用户数量和假数据数量
-        $statProject = [];
-        $projects = $project->where('admin_id', getUserIdByToken())->select();
-
-        foreach ($projects as $proj) {
-            $projectId = $proj->id;
-            // 统计卡片数量
-            $cardCount = $card->where('project_id', $projectId)->count();
-            // 统计用户数量
-            $userCount = $user->where('project_id', $projectId)->count();
-            // 统计假数据数量（假设假数据通过 is_fake 字段统计）
-            $feedCount = $feedback->where('project_id', $projectId)->count();
-            $orderCount = $order->where('project_id', $projectId)->count();
-            // 将统计结果添加到数组中
-            $statProject[] = [
-                'project' => $proj->name,
-                'card' => $cardCount,
-                'user' => $userCount,
-                'feedback' => $feedCount,
-                'order' => $orderCount
-            ];
-        }
-
-        //用户日志user_logs
-        $userLogs = UserLogs::where('admin_id', getUserIdByToken())->order('id', 'desc')->limit(20)->select();
         // 返回数据
         $res = [
             'chartData' => [
@@ -563,7 +506,7 @@ class Admin
                     'color' => '#41b6ff',
                     'duration' => 2200,
                     'name' => '用户总数',
-                    'value' => $userModel,
+                    'value' => $data,
                     'percent' => '+88%',
                     'data' => [2101, 5288, 4239, 4962, 6752, 5208, 7450]
                 ],
@@ -573,7 +516,7 @@ class Admin
                     'color' => '#e85f33',
                     'duration' => 1600,
                     'name' => '订单总数',
-                    'value' => $orderModel,
+                    'value' => $data4,
                     'percent' => '+70%',
                     'data' => [2216, 1148, 1255, 788, 4821, 1973, 4379]
                 ],
@@ -583,7 +526,7 @@ class Admin
                     'color' => '#26ce83',
                     'duration' => 1500,
                     'name' => '卡密总数',
-                    'value' => $cardModel,
+                    'value' => $data3,
                     'percent' => '+99%',
                     'data' => [861, 1002, 3195, 1715, 3666, 2415, 3645]
                 ],
@@ -593,7 +536,7 @@ class Admin
                     'color' => '#7846e5',
                     'duration' => 100,
                     'name' => '成交金额',
-                    'value' => $orderModel,
+                    'value' => $data2,
                     'percent' => '+100%',
                     'data' => [100]
                 ]
@@ -630,9 +573,7 @@ class Admin
                     'requireData' => $requireData,
                     'questionData' => $questionData
                 ]
-            ],
-            'stat' => $statProject,
-            'latestNewsData' => $userLogs
+            ]
         ];
         return returnJson(200, '获取成功', $res);
     }
@@ -666,24 +607,13 @@ class Admin
 
     public function getUserList(): Json
     {
-        $input = input();
         $user = new User();
-        // 获取分页参数
-        $page = isset($input['currentPage']) ? intval($input['currentPage']) : 1;
-        $limit = isset($input['pageSize']) ? intval($input['pageSize']) : 10;
-
-        $data = $user->where('admin_id', getUserIdByToken())
-            ->order('id', 'desc')
-            ->paginate([
-                'list_rows' => $limit,
-                'page' => $page,
-            ]);
-        // 构建响应数据
+        $data = $user->where('admin_id', getUserIdByToken())->select();
         $res = [
-            'list' => $data->items(),
-            'total' => $data->total(),
-            "pageSize" => $limit,
-            "currentPage" => $page
+            'list' => $data,
+            'total' => $user->where('admin_id', getUserIdByToken())->count(),
+            "pageSize" => 10,
+            "currentPage" => 1
         ];
         return returnJson(200, '获取成功', $res);
     }
@@ -799,13 +729,11 @@ class Admin
             $idata = [
                 'admin_id' => getUserIdByToken(),
                 'name' => $input['name'],
-                'status' => $input['status'] ?? '0',
+                'status' => '0',
                 'login_type' => $input['login_type'],
                 'card_num' => $input['card_num'] ?? 0,
                 'secure_type' => $input['secure_type'] ?? "0",
                 'secure_key' => $input['secure_key'] ?? "123456",
-                'key'=>generateRandomString(32),
-                'sign'=>'n'
             ];
             $project->save($idata);
         }
@@ -925,16 +853,23 @@ class Admin
         return returnJson(200, '删除成功');
     }
 
+    /**
+     * @throws DbException
+     */
     public function getCardList(): Json
     {
         $card = new Card();
         $input = input();
         // 构建查询条件
-        $query = $card->where('admin_id', getUserIdByToken())->order('id', 'desc');
+        $query = $card->with('projectName')->where('admin_id', getUserIdByToken())->order('id', 'desc');
 
         // 根据传入的 card 参数进行模糊匹配
         if (!empty($input['card'])) {
             $query->where('card', 'like', '%' . $input['card'] . '%');
+        }
+        // 根据传入的 project_id 参数进行精确匹配
+        if (!empty($input['project_id'])) {
+            $query->where('project_id', $input['project_id']);
         }
 
         // 根据传入的 status 参数进行精确匹配
@@ -952,7 +887,6 @@ class Admin
             'page' => $page,
         ]);
 
-        // 构建响应数据
         $res = [
             'list' => $data->items(),
             'total' => $data->total(),
@@ -1143,26 +1077,41 @@ class Admin
         ];
         return returnJson(200, '获取成功', $res);
     }
-
     public function getApiList(): Json
     {
         $input = input();
         $api = new Apis();
+        $query = $api->where('admin_id', getUserIdByToken())->with(['actionLabel', 'projectName'])->order('id', 'desc');
+
+        // 根据传入的 name 参数进行模糊匹配
+        if (!empty($input['name'])) {
+            $query->where('code', $input['name']);
+        }
+
+        // 根据传入的 project_id 参数进行精确匹配
+        if (!empty($input['project_id'])) {
+            $query->where('project_id', $input['project_id']);
+        }
+
+        // 根据传入的 status 参数进行精确匹配
+        if (isset($input['status']) && $input['status'] !== '') {
+            $query->where('status', $input['status']);
+        }
 
         // 获取分页参数
         $page = isset($input['currentPage']) ? intval($input['currentPage']) : 1;
-        $limit = isset($input['pageSize']) ? intval($input['pageSize']) : 10;
+        $pageSize = isset($input['pageSize']) ? intval($input['pageSize']) : 10;
 
-        $data = $api->where('admin_id', getUserIdByToken())
-            ->with(['actionLabel', 'projectName'])
-            ->order('id', 'desc')
-            ->paginate([
-                'list_rows' => $limit,
-                'page' => $page,
-            ]);
+        // 执行查询并分页
+        $data = $query->paginate([
+            'list_rows' => $pageSize,
+            'page' => $page,
+        ]);
+
+
         // 获取配置数组
         $config = config('web.uapi');
-        foreach ($data as $item) {
+        $list = array_map(function ($item) use ($config) {
             $item->api = [];
             $uapi = $item->uapi ?? []; // 使用临时变量
             foreach ($config as $value) {
@@ -1184,18 +1133,17 @@ class Admin
                 $item->project_name = null;
             }
             $item->uapi = $uapi; // 将修改后的数组赋值回去
-        }
-        // 构建响应数据
+            return $item;
+        }, $data->items());
         $res = [
-            'list' => $data->items(),
+            'list' => $list,
             'total' => $data->total(),
-            "pageSize" => $limit,
-            "currentPage" => $page
+            'pageSize' => $pageSize,
+            'currentPage' => $page,
         ];
 
         return returnJson(200, '获取成功', $res);
     }
-
 //    public function getApiList(): Json
 //    {
 //        $input = input();
@@ -1453,39 +1401,39 @@ class Admin
 // 使用 Filesystem::putFile 上传文件到指定目录
             $rename = Filesystem::disk('public')->putFile('uploads/inject', $file);
             $filePath = '/uploads/inject/' . $rename;
-            return returnJson(200, '上传成功', (array)$filePath);
-            // 获取磁盘实例
-//            $disk = Filesystem::disk('public');
+//            return returnJson(200, '上传成功', (array)$filePath);
+//             获取磁盘实例
+            $disk = Filesystem::disk('public');
+
+            // 移动文件到指定目录
+            $info = $file->move($disk->getAdapter()->getPathPrefix() . 'uploads/inject');
+
+            if ($info) {
+                // 获取文件路径
+                $filePath = '/uploads/inject/' . $info->getFilename();
+
+                // 处理 project 参数（例如，保存到数据库）
+                $adminId = getUserIdByToken();
+                $data = [
+                    'admin_id' => $adminId,
+                    'project' => $project,
+                    'file_path' => $filePath,
+                    'create_time' => date('Y-m-d H:i:s')
+                ];
+
+                // 假设有一个 Inject 模型来处理 project 和 file_path 的存储
+//                $inject = new \app\admin\model\Inject();
+//                $result = $inject->save($data);
 //
-//            // 移动文件到指定目录
-//            $info = $file->move($disk->getAdapter()->getPathPrefix() . 'uploads/inject');
-//
-//            if ($info) {
-//                // 获取文件路径
-//                $filePath = '/uploads/inject/' . $info->getFilename();
-//
-//                // 处理 project 参数（例如，保存到数据库）
-//                $adminId = getUserIdByToken();
-//                $data = [
-//                    'admin_id' => $adminId,
-//                    'project' => $project,
-//                    'file_path' => $filePath,
-//                    'create_time' => date('Y-m-d H:i:s')
-//                ];
-//
-//                // 假设有一个 Inject 模型来处理 project 和 file_path 的存储
-////                $inject = new \app\admin\model\Inject();
-////                $result = $inject->save($data);
-////
-////                if ($result) {
-////                    return returnJson(200, '上传成功', ['file_path' => $filePath, 'project' => $project]);
-////                } else {
-////                    return returnJson(500, '保存到数据库失败');
-////                }
-//            } else {
-//                // 上传失败
-//                return returnJson(500, '上传失败：' . $file->getError());
-//            }
+//                if ($result) {
+//                    return returnJson(200, '上传成功', ['file_path' => $filePath, 'project' => $project]);
+//                } else {
+//                    return returnJson(500, '保存到数据库失败');
+//                }
+            } else {
+                // 上传失败
+                return returnJson(500, '上传失败：' . $file->getError());
+            }
         } catch (ValidateException $e) {
             return returnJson(400, '文件验证失败：' . $e->getMessage());
         } catch (Exception $e) {
@@ -1513,70 +1461,6 @@ class Admin
                 "pageSize" => 10,
             ];//分页
             return returnJson(200, '获取成功', $res);
-        }
-    }
-
-    public function getVersion()
-    {
-        $versionModel = new Version();
-        $input = input();
-        // 构建查询条件
-        $query = $versionModel->where('admin_id', getUserIdByToken())->order('id', 'desc');
-
-        // 根据传入的 card 参数进行模糊匹配
-        if (!empty($input['version'])) {
-            $query->where('version', 'like', '%' . $input['version'] . '%');
-        }
-
-        // 根据传入的 status 参数进行精确匹配
-        if (isset($input['status']) && $input['status'] !== '') {
-            $query->where('status', $input['status']);
-        }
-
-        // 获取分页参数
-        $page = isset($input['page']) ? intval($input['page']) : 1;
-        $pageSize = isset($input['limit']) ? intval($input['limit']) : 10;
-
-        // 执行查询并分页
-        $data = $query->paginate([
-            'list_rows' => $pageSize,
-            'page' => $page,
-        ]);
-
-        // 构建响应数据
-        $res = [
-            'list' => $data->items(),
-            'total' => $data->total(),
-            'pageSize' => $pageSize,
-            'currentPage' => $page,
-        ];
-
-        return returnJson(200, '获取成功', $res);
-    }
-
-    public function saveVersion(): Json
-    {
-        $input = input();
-        $notice = new Version();
-        if (isset($input['id'])) {
-            $data = $notice->where('admin_id', getUserIdByToken())->find($input['id']);
-            if (!$data) {
-                return returnJson(400, '数据不存在');
-            }
-            $data->save($input);
-            return returnJson(200, '保存成功');
-        } else {
-            //id不存在则为新增数据
-            $notice->create([
-                'admin_id' => getUserIdByToken(),
-                'version' => $input['version']??'0',
-                'status' => $input['status']??'0',
-                'name' => $input['name']??'0',
-                'type' => $input['type']??'0',
-                'describe' => $input['describe']??'0',
-                'project_id' => $input['project_id']??'0'
-            ]);
-            return returnJson(200, '添加成功');
         }
     }
 }
