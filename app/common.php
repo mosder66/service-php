@@ -404,6 +404,7 @@ function sendMail(string $title, string $body, string $email): bool
         );
     echo $api;
     $request = sendHttpRequestWithCurl($api, 'GET');
+    dd($request);
     if ($request['status'] == 200) {
         return true;
     } else {

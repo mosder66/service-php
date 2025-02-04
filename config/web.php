@@ -11,15 +11,15 @@ return [
     'bark_url' => 'https://notice.0el.cc/',
     'uapi' => [
         [
-            'url' => 'https://cloud.0el.cc/',
+            'url' => 'https://api.day.app/',
             'label' => '官方接口'
         ],
         [
-            'url' => 'https://cloud.0el.cc/',
+            'url' => 'https://api.day.app/',
             'label' => '宏利云加速'
         ],
         [
-            'url' => 'https://cloud.0el.cc/',
+            'url' => 'https://api.day.app/',
             'label' => '移动优化'
         ],
     ],

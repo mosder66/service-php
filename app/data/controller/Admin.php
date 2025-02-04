@@ -1401,39 +1401,10 @@ class Admin
 // 使用 Filesystem::putFile 上传文件到指定目录
             $rename = Filesystem::disk('public')->putFile('uploads/inject', $file);
             $filePath = '/uploads/inject/' . $rename;
-//            return returnJson(200, '上传成功', (array)$filePath);
 //             获取磁盘实例
-            $disk = Filesystem::disk('public');
-
-            // 移动文件到指定目录
-            $info = $file->move($disk->getAdapter()->getPathPrefix() . 'uploads/inject');
-
-            if ($info) {
-                // 获取文件路径
-                $filePath = '/uploads/inject/' . $info->getFilename();
-
-                // 处理 project 参数（例如，保存到数据库）
-                $adminId = getUserIdByToken();
-                $data = [
-                    'admin_id' => $adminId,
-                    'project' => $project,
-                    'file_path' => $filePath,
-                    'create_time' => date('Y-m-d H:i:s')
-                ];
-
-                // 假设有一个 Inject 模型来处理 project 和 file_path 的存储
-//                $inject = new \app\admin\model\Inject();
-//                $result = $inject->save($data);
 //
-//                if ($result) {
-//                    return returnJson(200, '上传成功', ['file_path' => $filePath, 'project' => $project]);
 //                } else {
-//                    return returnJson(500, '保存到数据库失败');
 //                }
-            } else {
-                // 上传失败
-                return returnJson(500, '上传失败：' . $file->getError());
-            }
         } catch (ValidateException $e) {
             return returnJson(400, '文件验证失败：' . $e->getMessage());
         } catch (Exception $e) {
