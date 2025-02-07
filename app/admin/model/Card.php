@@ -14,4 +14,9 @@ class Card extends Model
     use SoftDelete;
 
     protected $deleteTime = 'delete_time';
+
+    public function projectName()
+    {
+        return $this->belongsTo('Project', 'project_id', 'id');
+    }
 }

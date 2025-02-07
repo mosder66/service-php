@@ -18,7 +18,6 @@ use app\admin\model\Rank;
 use app\admin\model\ShopConfig;
 use app\admin\model\ShopGoods;
 use app\admin\model\User;
-use DateTime;
 use Exception;
 use think\db\exception\DataNotFoundException;
 use think\db\exception\DbException;
@@ -55,17 +54,13 @@ class Admin
 //                return returnJson(400, '登录过于频繁，请5分钟后再试');
 //            }
             $token = signToken($check);
-            // 获取当前时间并添加 7 天
-            $now = new DateTime();
-            $now->modify('+7 days');
-            $expires = $now->format('Y/m/d H:i:s');
             $data = [
                 'avatar' => $check['avatar'],
                 'username' => "admin",
                 'nickname' => "小铭",
                 'accessToken' => $token,
                 'refreshToken' => "eyJhbGciOiJIUzUxMiJ9.adminRefresh",
-                'expires' => $expires
+                'expires' => "2030/10/30 00:00:00",
             ];
             $request = [
                 'userid' => $check['id'],
@@ -578,6 +573,35 @@ class Admin
         return returnJson(200, '获取成功', $res);
     }
 
+    /**
+     * 获取大屏数据
+     * @return Json
+     */
+    public function bigData(): Json
+    {
+        $data = [
+            ["from" => "上海", "to" => "北京", "value" => 100],
+            ["from" => "广州", "to" => "北京", "value" => 70],
+            ["from" => "哈尔滨", "to" => "北京", "value" => 30],
+            ["from" => "青岛", "to" => "北京", "value" => 50],
+            ["from" => "南昌", "to" => "北京", "value" => 20],
+            ["from" => "银川", "to" => "北京", "value" => 10],
+            ["from" => "拉萨", "to" => "北京", "value" => 80],
+            ["from" => "西安", "to" => "北京", "value" => 55],
+            ["from" => "乌鲁木齐", "to" => "北京", "value" => 90],
+            ["from" => "南宁", "to" => "哈尔滨", "value" => 10],
+            ["from" => "东莞", "to" => "哈尔滨", "value" => 100],
+        ];
+        return returnJson(200, '获取成功', $data);
+    }
+
+    /**
+     * 获取商城配置
+     * @return Json
+     * @throws DataNotFoundException
+     * @throws DbException
+     * @throws ModelNotFoundException
+     */
     public function getShopConfig(): Json
     {
         $config = new ShopConfig();
@@ -1401,10 +1425,39 @@ class Admin
 // 使用 Filesystem::putFile 上传文件到指定目录
             $rename = Filesystem::disk('public')->putFile('uploads/inject', $file);
             $filePath = '/uploads/inject/' . $rename;
-//             获取磁盘实例
+            return returnJson(200, '上传成功', (array)$filePath);
+            // 获取磁盘实例
+//            $disk = Filesystem::disk('public');
 //
-//                } else {
-//                }
+//            // 移动文件到指定目录
+//            $info = $file->move($disk->getAdapter()->getPathPrefix() . 'uploads/inject');
+//
+//            if ($info) {
+//                // 获取文件路径
+//                $filePath = '/uploads/inject/' . $info->getFilename();
+//
+//                // 处理 project 参数（例如，保存到数据库）
+//                $adminId = getUserIdByToken();
+//                $data = [
+//                    'admin_id' => $adminId,
+//                    'project' => $project,
+//                    'file_path' => $filePath,
+//                    'create_time' => date('Y-m-d H:i:s')
+//                ];
+//
+//                // 假设有一个 Inject 模型来处理 project 和 file_path 的存储
+////                $inject = new \app\admin\model\Inject();
+////                $result = $inject->save($data);
+////
+////                if ($result) {
+////                    return returnJson(200, '上传成功', ['file_path' => $filePath, 'project' => $project]);
+////                } else {
+////                    return returnJson(500, '保存到数据库失败');
+////                }
+//            } else {
+//                // 上传失败
+//                return returnJson(500, '上传失败：' . $file->getError());
+//            }
         } catch (ValidateException $e) {
             return returnJson(400, '文件验证失败：' . $e->getMessage());
         } catch (Exception $e) {
