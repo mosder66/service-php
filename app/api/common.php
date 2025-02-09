@@ -1,5 +1,7 @@
 <?php
 // 这是系统自动生成的公共文件
+use app\api\ResponseCode;
+
 /**
  * @param int $code
  * @param string $msg
@@ -7,17 +9,63 @@
  * @param array $config
  * @return array|string
  */
-function out(array $config = [], int $code = 200, string $msg = '操作成功', array $data = [], array $inp = []): array|string
+function out(array $config = [], int $code = 200, string $msg = null, array $data = [], array $inp = []): array|string
 {
-    $dataString = json_encode($data);
-    $res = [
-        'code' => $code,
-        'msg' => $msg,
-        'data' => $data,
-        'time' => time(),
-        'sign' => md5($dataString . $config['key']),
-        'debug' => $config['debug'] == 1 ? input()['data'] : '',
-    ];
+    $time = time();
+    global $checkValue;
+    $inp = inp(input('data'), $config);
+    //判断是否为兼容模式，兼容模式分类返回
+    if ($config['compatible'] == 1) {
+        if ($code == 200) {
+            // 兼容模式下，code 为 200 时，msg 设置为 json_encode($data)
+//            $msg = json_encode($data);
+            $msg = $data;
+        } else {
+            // 兼容模式下，code 不为 200 时，如果 msg 为空，则从 ResponseCode 类中获取相应的 msg
+            if (empty($msg)) {
+                $msg = ResponseCode::getMessage($code);
+            }
+        }
+
+        // 修改部分
+        if (is_array($inp) && array_key_exists('value', $inp)) {
+            $value = $inp['value'];
+        } else {
+            $value = '';
+        }
+        $dataString = json_encode($data);
+        $res = [
+            'code' => $code,
+            'msg' => $msg,
+            'data' => $data,
+            'time' => $time,
+            'sign' => md5($dataString . $config['key']),
+            'debug' => $config['debug'] == 1 ? input()['data'] : '',
+            'check' => md5($time . $config['key'] . $value)
+        ];
+        $res = compatibleParam($res);
+    }elseif ($config['secure_type'] == 2)
+    {
+        $dataString = json_encode($data);
+        $res = [
+            'code' => $code,
+            'msg' => $msg,
+            'data' => $data,
+            'time' => time(),
+            'sign' => md5($dataString . $config['key']),
+            'debug' => $config['debug'] == 1 ? input()['data'] : '',
+        ];
+    }else{
+        $dataString = json_encode($data);
+        $res = [
+            'code' => $code,
+            'msg' => $msg,
+            'data' => $data,
+            'time' => time(),
+            'sign' => md5($dataString . $config['key']),
+            'debug' => $config['debug'] == 1 ? input()['data'] : '',
+        ];
+    }
     switch ($config['secure_type']) {
         case '0':
             $result = json_encode($res);
@@ -34,6 +82,140 @@ function out(array $config = [], int $code = 200, string $msg = '操作成功', 
             return $res;
     }
     return $result;
+}
+
+//function jjyOut($config = [], int $code = 200, string $msg = null, $data): array|string
+//{
+//    // 如果 msg 为空，则从 ResponseCode 类中获取相应的 msg
+//    if (empty($msg)) {
+//        $msg = ResponseCode::getMessage($code);
+//    }
+//    $res = [
+//        'code' => $code,
+//        'msg' => $msg,
+//        'data' => $data,
+//        'time' => time(),
+//    ];
+//    switch ($config['secure_type']) {
+//        case '0':
+//            $result = json_encode($res);
+//            break;
+//        case '1':
+//            $encryption = mi_rc4(json_encode($res), $config['secure_key']);
+//            $result = $encryption;
+//            break;
+//        case '2':
+//            $encryption = encryptAES($res, $config['secure_key'], $config['key']);
+//            $result = $encryption;
+//            break;
+//        default:
+//            return $res;
+//    }
+//    return $result;
+//}
+
+/**
+ * 兼容参数转换器
+ *
+ * @param array $data 输入数据
+ * @return array 转换后的参数数组
+ */
+function compatibleParam(array $data): array
+{
+    // 定义键值转换映射数组
+    $paramMapping = [
+        'card' => 'kami',
+        'end_time' => 'vip'
+        // 其他需要转换的键值对可以继续添加
+    ];
+    // 检查 msg 字段是否存在并且是一个有效的数组
+    if (isset($data['msg']) && is_array($data['msg'])) {
+        // 遍历 msg 数组
+        foreach ($data['msg'] as $key => $value) {
+            // 检查 key 是否在映射数组中
+            if (array_key_exists($key, $paramMapping)) {
+                // 进行键值转换
+                $data['msg'][$paramMapping[$key]] = $value;
+                // 删除旧的键
+                unset($data['msg'][$key]);
+            }
+        }
+    }
+
+    // 检查 msg 字段是否存在并且是一个有效的 JSON 字符串
+//    if (isset($data['msg'])) {
+//        $msgArray = json_decode($data['msg'], true);
+//
+//        // 检查解析是否成功
+//        if (json_last_error() === JSON_ERROR_NONE && is_array($msgArray)) {
+//            // 遍历 msg 数组
+//            foreach ($msgArray as $key => $value) {
+//                // 检查 key 是否在映射数组中
+//                if (array_key_exists($key, $paramMapping)) {
+//                    // 进行键值转换
+//                    $msgArray[$paramMapping[$key]] = $value;
+//                    // 删除旧的键
+//                    unset($msgArray[$key]);
+//                }
+//            }
+//
+//            // 重新编码 msg 字段
+//            $data['msg'] = json_encode($msgArray);
+//        }
+//    }
+
+    return $data;
+}
+
+/**
+ * 兼容参数转换
+ *
+ * @param string $data 加密后的数据
+ * @param array $config 配置数组
+ * @return array 转换后的参数数组
+ */
+function compatible($data, array $config): array
+{
+    // 定义参数名映射
+    $paramMapping = [
+        'card' => ['kami', 'SingleCode', 'card'],
+        'mac' => ['markcode', 'device_id', 'machine_code'],
+        'time' => ['t', 'timestamp'],
+        'version' => ['ver'],
+        'app' => ['app'],
+    ];
+    // 根据 secure_type 判断是否需要解密
+    if ($config['secure_type'] == 1) {
+        // 解密数据
+        $decryptedData = txt_Arr(mi_rc4($data, $config['secure_key'], 1));
+    } else {
+        // 直接使用原始数据
+        $decryptedData = $data;
+    }
+    // 将解密后的数据转换为数组
+    $params = $decryptedData;
+
+    // 转换参数名
+    $convertedParams = [];
+
+    // 遍历映射数组
+    foreach ($paramMapping as $targetKey => $sourceKeys) {
+        foreach ($sourceKeys as $sourceKey) {
+            if (array_key_exists($sourceKey, $params)) {
+                $convertedParams[$targetKey] = $params[$sourceKey];
+                // 删除已处理的源参数
+                unset($params[$sourceKey]);
+                break;
+            }
+        }
+    }
+    // 将剩余的参数直接添加到结果数组中
+    return array_merge($convertedParams, $params);
+}
+
+function compatibleApi()
+{
+    //
 }
 
 function inp($data, $config)
@@ -130,6 +312,7 @@ function Arr_sign($arr, $key, $md5 = true): string
 {//数组签名
     unset($arr['sign']);
     unset($arr['app']);
+    unset($arr['projectKey']);
     unset($arr['api']);
     unset($arr['value']);
     unset($arr['PHPSESSID']);
@@ -140,6 +323,7 @@ function Arr_sign($arr, $key, $md5 = true): string
         $sign = $sign . $k . '=' . $v . '&';
     }
     $sign = $sign . $key;
+//    return $sign.'输入为：'.json_encode($arr,true).'加密字符串为：'.md5($sign);
     if ($md5) {
         return md5($sign);
     } else {
@@ -190,4 +374,22 @@ function fromHex($sa): string
         $buf .= $val;
     }
     return $buf;
+}
+
+/**
+ * 发送邮件
+ * @param array $config
+ * @param string $to
+ * @param string $subject
+ * @param string $body
+ * @return bool
+ */
+function sendToMail(array $config, string $to, string $subject, string $body): bool
+{
+    $mail = sendEmail($to, $subject, $body, $config['mail_host'], $config['mail_username'], $config['mail_password'], $config['mail_port']);
+    if ($mail) {
+        return true;
+    } else {
+        return false;
+    }
 }

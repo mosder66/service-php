@@ -219,9 +219,9 @@ function parseJwts($jwt): array
     }
 }
 
-function getUserIdByToken(): int|Json
+function getUserIdByToken()
 {
-    return getUserInfo()['data']['id'] ?? 0;
+    return getUserInfo()['data']['id'] ?? returnJson(401, 'Token not provided');
 }
 
 /**

@@ -379,7 +379,7 @@ class Admin
             3 => '三等奖',
             4 => '四等奖',
         ];
-//奖项的设置和概率可以手动设置化;
+        //奖项的设置和概率可以手动设置化;
         $total = array_sum($prizeList);
 
         foreach ($prizeList as $key => $value) {
@@ -573,6 +573,35 @@ class Admin
         return returnJson(200, '获取成功', $res);
     }
 
+    /**
+     * 获取大屏数据
+     * @return Json
+     */
+    public function bigData(): Json
+    {
+        $data = [
+            ["from" => "上海", "to" => "北京", "value" => 100],
+            ["from" => "广州", "to" => "北京", "value" => 70],
+            ["from" => "哈尔滨", "to" => "北京", "value" => 30],
+            ["from" => "青岛", "to" => "北京", "value" => 50],
+            ["from" => "南昌", "to" => "北京", "value" => 20],
+            ["from" => "银川", "to" => "北京", "value" => 10],
+            ["from" => "拉萨", "to" => "北京", "value" => 80],
+            ["from" => "西安", "to" => "北京", "value" => 55],
+            ["from" => "乌鲁木齐", "to" => "北京", "value" => 90],
+            ["from" => "南宁", "to" => "哈尔滨", "value" => 10],
+            ["from" => "东莞", "to" => "哈尔滨", "value" => 100],
+        ];
+        return returnJson(200, '获取成功', $data);
+    }
+
+    /**
+     * 获取商城配置
+     * @return Json
+     * @throws DataNotFoundException
+     * @throws DbException
+     * @throws ModelNotFoundException
+     */
     public function getShopConfig(): Json
     {
         $config = new ShopConfig();
@@ -882,8 +911,18 @@ class Admin
             'page' => $page,
         ]);
 
+        // 处理查询结果，追加 project_name 字段
+        $list = array_map(function ($item) {
+            if ($item->projectName) {
+                $item->project_name = $item->projectName->name;
+            } else {
+                $item->project_name = null;
+            }
+            return $item;
+        }, $data->items());
+
         $res = [
-            'list' => $data->items(),
+            'list' => $list,
             'total' => $data->total(),
             'pageSize' => $pageSize,
             'currentPage' => $page,
@@ -896,11 +935,17 @@ class Admin
     {
         $input = input();
         $card = new Card();
+        $logs = new Logs();
         $data = $card->where('admin_id', getUserIdByToken())->where('id', $input['id'])->find();
         if (!$data) {
             return returnJson(400, '卡密不存在');
         }
-        return returnJson(200, '获取成功', [$data]);
+        $log = $logs->where('type', 'card')->where('account', $data['card'])->where('admin_id', getUserIdByToken())->order('id', 'desc')->select();
+        $res = [
+            'info'=>$data,
+            'list'=>$log
+        ];
+        return returnJson(200, '获取成功', $res);
     }
 
     public function searchCard(): Json
