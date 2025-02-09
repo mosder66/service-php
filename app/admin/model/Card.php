@@ -18,7 +18,7 @@ class Card extends Model
 
     public function projectName()
     {
-        return $this->belongsTo(Project::class, 'project_id', 'id');
+        return $this->belongsTo('Project', 'project_id', 'id');
     }
 
     public function getStatusAttr($value)
