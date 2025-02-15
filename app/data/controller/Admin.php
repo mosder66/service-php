@@ -9,6 +9,7 @@ use app\admin\model\Apis;
 use app\admin\model\Card;
 use app\admin\model\Clockin;
 use app\admin\model\FeedBack;
+use app\admin\model\Goods;
 use app\admin\model\LoginLog;
 use app\admin\model\Logs;
 use app\admin\model\Notice;
@@ -942,8 +943,8 @@ class Admin
         }
         $log = $logs->where('type', 'card')->where('account', $data['card'])->where('admin_id', getUserIdByToken())->order('id', 'desc')->select();
         $res = [
-            'info'=>$data,
-            'list'=>$log
+            'info' => $data,
+            'list' => $log
         ];
         return returnJson(200, '获取成功', $res);
     }
@@ -1117,6 +1118,7 @@ class Admin
         ];
         return returnJson(200, '获取成功', $res);
     }
+
     public function getApiList(): Json
     {
         $input = input();
@@ -1501,6 +1503,81 @@ class Admin
                 "pageSize" => 10,
             ];//分页
             return returnJson(200, '获取成功', $res);
+        }
+    }
+
+    /**
+     * 获取商品列表，支持模糊搜索。
+     *
+     */
+    public function getGoodsList(): Json
+    {
+        $input = input();
+        $query = Goods::where('admin_id', getUserIdByToken());
+        // 根据传入的 name 参数进行模糊匹配
+        if (!empty($input['name'])) {
+            $query->where('title', 'like', '%' . $input['name'] . '%');
+        }
+
+        // 根据传入的 project_id 参数进行精确匹配
+        if (!empty($input['project_id'])) {
+            $query->where('project_id', $input['project_id']);
+        }
+
+        // 根据传入的 status 参数进行精确匹配
+        if (isset($input['status']) && $input['status'] !== '') {
+            $query->where('status', $input['status']);
+        }
+
+        // 获取分页参数
+        $page = isset($input['currentPage']) ? intval($input['currentPage']) : 1;
+        $pageSize = isset($input['pageSize']) ? intval($input['pageSize']) : 10;
+
+        // 执行查询并分页
+        $data = $query->paginate([
+            'list_rows' => $pageSize,
+            'page' => $page,
+        ]);
+
+
+        // 构建响应数据
+        $res = [
+            'list' => $data->items(),
+            'total' => $data->total(),
+            'pageSize' => $pageSize,
+            'currentPage' => $page,
+        ];
+        return returnJson(200, '获取成功', $res);
+    }
+
+    public function saveGoods(): Json
+    {
+        $input = input();
+        $agent = new Goods();
+        if (isset($input['id'])) {
+            $data = $agent->where('admin_id', getUserIdByToken())->where('id', $input['id'])->find();
+            if (!$data) {
+                return returnJson(400, '数据不存在');
+            }
+            $data->save($input);
+            return returnJson(200, '修改成功');
+        } else {
+            $checkData = $agent->where('admin_id', getUserIdByToken())->where('title', $input['title'])->find();
+            if ($checkData) {
+                return returnJson(400, '商品已存在');
+            }
+            $res = [
+                'title' => $input['title'],
+                'price' => $input['price'],
+                'describe' => $input['describe'],
+                'project_id' => $input['project_id'],
+                'admin_id' => getUserIdByToken(),
+                'status' => $input['status']??1,
+                'type' => $input['type']??1,//1为VIP，2为自定义事件
+                'pay_type' => $input['pay_type']??1,//1为积分支付，2为三方接口
+            ];
+            $agent->save($res);
+            return returnJson(200, '添加成功');
         }
     }
 }

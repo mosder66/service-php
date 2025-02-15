@@ -23,4 +23,6 @@ return [
             'label' => '移动优化'
         ],
     ],
+    // 发送POST请求到Node.js服务器
+    'node_url' => 'http://127.0.0.1:3000/',
 ];

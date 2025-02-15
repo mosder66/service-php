@@ -786,6 +786,40 @@ class Index
 
 
 
+    public function executeCloudFunction(): Json
+    {
+        $input = input();
+        $code = $input['code'] ?? '';
+        $params = $input['params'] ?? [];
 
+        // 确保代码和参数是有效的
+        if (empty($code) || !is_array($params)) {
+            return returnJson(400, '无效的输入');
+        }
+
+        // 发送POST请求到Node.js服务器
+        $url = config('web.node_url').'execute-js';
+        $data = [
+            'code' => $code,
+            'params' => $params
+        ];
+
+        $options = [
+            'http' => [
+                'header'  => "Content-type: application/json\r\n",
+                'method'  => 'POST',
+                'content' => json_encode($data),
+            ],
+        ];
+
+        $context  = stream_context_create($options);
+        $result = file_get_contents($url, false, $context);
+
+        if ($result === FALSE) {
+            return returnJson(500, '执行失败');
+        }
+
+        return returnJson(200, '执行成功', json_decode($result, true));
+    }
     //兼容接口--------------------------
 }
