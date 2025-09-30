@@ -170,11 +170,11 @@ function compatibleParam(array $data): array
 /**
  * 兼容参数转换
  *
- * @param string $data 加密后的数据
+ * @param string|array $data 加密后的数据
  * @param array $config 配置数组
  * @return array 转换后的参数数组
  */
-function compatible($data, array $config): array
+function compatible(string|array $data, array $config): array
 {
     // 定义参数名映射
     $paramMapping = [
@@ -260,7 +260,7 @@ function mi_rc4($data, $pwd, $t = 0): string
     $data = mi_rc4_encode($data);
     $pwd_length = strlen($pwd);
     if ($t == 1) {
-        $data = hex2bin($data);
+        $data = hex2bin($data?:"");
     }
     $data_length = strlen($data);
     for ($i = 0; $i < 256; $i++) {

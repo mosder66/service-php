@@ -1,8 +1,7 @@
 const express = require('express');
 const bodyParser = require('body-parser');
-const { logger, accessLogStream, morganFormat } = require('./config/logger');
+const { logger, morganMiddleware, codeExecutionLogger } = require('./config/logger');
 const taskRouter = require('./routes/task');
-const morgan = require("morgan");
 const { v4: uuidv4 } = require('uuid');
 
 const app = express();
@@ -16,7 +15,7 @@ app.use((req, res, next) => {
     next();
 });
 
-app.use(morgan(morganFormat, { stream: accessLogStream }));
+app.use(morganMiddleware);
 
 app.use('/task', taskRouter);
 

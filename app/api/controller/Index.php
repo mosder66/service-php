@@ -22,6 +22,8 @@ use think\response\Json;
 
 class Index
 {
+    //一个通用获取
+
     /**
      * 接口入口, 根据code判断接口
      * @param string $code
@@ -79,28 +81,41 @@ class Index
             }
         }
 
-        //签名验证
-        if ($projectData['sign'] == 'y') {
-            $sign = $inp['sign'] ?? '';
-            if (empty($sign)) {
-                return out($projectData->toArray(), 400, '签名为空', []);
-            }
-            $signData = Arr_sign($inp, $projectData['key']);
-            if ($signData != $sign) {
-                return out($projectData->toArray(), 400, '签名错误', []);
-            }
-        }
-//        if ($projectData['login_type'] == 0) {
-//            return out($projectData->toArray(), 400, '项目未开启登录', []);
-//        } elseif ($projectData['login_type'] == 1) {
-//            if ($apiData['path'] != 'cardLogin') {
-//                return out($projectData->toArray(), 400, '登录模式错误', []);
+//        //签名验证
+//        if ($projectData['sign'] == 'y') {
+//            $sign = $inp['sign'] ?? '';
+//            if (empty($sign)) {
+//                return out($projectData->toArray(), 400, '签名为空', []);
 //            }
-//        } elseif ($projectData['login_type'] == 2) {
-//            if ($apiData['path'] != 'userLogin') {
-//                return out($projectData->toArray(), 400, '登录模式错误', []);
+//            $signData = Arr_sign($inp, $projectData['key']);
+//            if ($signData != $sign) {
+//                return out($projectData->toArray(), 400, '签名错误', []);
 //            }
 //        }
+
+        /**
+         * 签名校验，此处分为两种签名校验，一种是参数拼接，二种是采用随机字符串校验
+         * 1.参数拼接：参数拼接后进行md5加密，然后与sign进行对比，如果一致则通过，否则不通过
+         * 2.随机字符串校验：随机字符串与sign进行对比，如果一致则通过，否则不通过
+         */
+        if ($projectData['sign'] == 'y') {
+            $sign = $inp['sign'] ?? '';
+            //判断签名类型
+            if ($projectData['sign_type'] == '1') {
+                //参数拼接校验
+                $signData = Arr_sign($inp, $projectData['key']);
+                if ($signData != $sign) {
+                    return out($projectData->toArray(), 400, '签名错误', []);
+                }
+            }else{
+                $check = $inp['check']??'';
+                if (empty($sign) || empty($check)) {
+                    return out($projectData->toArray(), 400, '签名为空或校验码为空', []);
+                }
+                //开始计算值
+            }
+
+        }
 
         //接口处理
         return match ($apiData['path']) {
@@ -406,6 +421,23 @@ class Index
         $log = $logs->where('account', $userData['username'])->count();
         //查询最新得相同设备
         $currentMac = $logs->where('account', $userData['username'])->where('mac', $in['mac'])->order('id desc')->find();
+
+        // 检查是否为首次登录（没有任何登录记录）
+        $hasLoginRecords = $logs->where('account', $userData['username'])->count() > 0;
+
+        // 如果是首次登录且用户表中没有token，则生成并保存token
+        if (!$hasLoginRecords && (empty($userData['token']) || $userData['token'] === '')) {
+            $userToken = generateRandomString(32);
+            $userData->save(['token' => $userToken]);
+            // 重新获取用户数据以确保token已更新
+            $userData = $user->where(['username' => $in['username'], 'project_id' => $config['id'], 'admin_id' => $config['admin_id']])->find();
+        } else if (empty($userData['token']) || $userData['token'] === '') {
+            // 如果用户数据中没有token（异常情况），也生成一个
+            $userToken = generateRandomString(32);
+            $userData->save(['token' => $userToken]);
+            $userData = $user->where(['username' => $in['username'], 'project_id' => $config['id'], 'admin_id' => $config['admin_id']])->find();
+        }
+
         if (empty($currentMac)) {
             //不是新设备,判断是否超出登录设备上限
             if ($config['user_num'] != "0" && $log >= $config['user_num']) {
@@ -435,7 +467,7 @@ class Index
                 'username' => $userData['username'],
                 'vip_time' => $userData['vip_time'],
                 'nickname' => $userData['nickname'],
-                'token' => $userData['token'],
+                'token' => $userData['token'], // 使用用户表中的token
                 'mac_token' => $token
             ];
         } else {
@@ -444,7 +476,7 @@ class Index
                 'username' => $userData['username'],
                 'vip_time' => $userData['vip_time'],
                 'nickname' => $userData['nickname'],
-                'token' => $userData['token'],
+                'token' => $userData['token'], // 使用用户表中的token
                 'mac_token' => $currentMac['token']
             ];
         }
@@ -493,7 +525,8 @@ class Index
         if (!$user) {
             return out($projectData->toArray(), 400, '用户不存在');
         }
-        $user->update(['active' => time()]);
+        // 修复：添加正确的更新条件，通过ID更新记录
+        $logs->where('id', $user['id'])->update(['active' => time()]);
         return out($projectData->toArray(), 200, '心跳成功');
     }
 
@@ -504,7 +537,29 @@ class Index
         if (!$userData) {
             return out($projectData->toArray(), 400, '用户不存在');
         }
-        return out($projectData->toArray(), 200, '查询成功', $userData);
+        // 组装安全的用户信息数组，排除敏感字段
+        $safeUserData = [
+            'id' => $userData['id'],
+            'username' => $userData['username'],
+            'nickname' => $userData['nickname'],
+            'email' => $userData['email'],
+            'phone' => $userData['phone'],
+            'pic' => $userData['pic'],
+            'sex' => $userData['sex'],
+            'vip_time' => $userData['vip_time'],
+            'grow' => $userData['grow'],
+            'coin' => $userData['coin'],
+            'token' => $userData['token'],
+            'reg_ip' => $userData['reg_ip'],
+            'last_login' => $userData['last_login'],
+            'status' => $userData['status'],
+            'create_time' => $userData['create_time'],
+            'update_time' => $userData['update_time'],
+            'openid' => $userData['openid'],
+            'project_id' => $userData['project_id']
+        ];
+
+        return out($projectData->toArray(), 200, '查询成功', $safeUserData);
     }
 
     private function userPass(mixed $inp, mixed $projectData): array|string
@@ -514,7 +569,13 @@ class Index
         if (!$userData) {
             return out($projectData->toArray(), 400, '用户不存在');
         }
-        $userData->update(['password' => $inp['password']]);
+
+        $token = generateRandomString(32);
+        // 修复：将两个数组参数合并为一个数组参数
+        $user->where(['id' => $userData['id']])->update([
+            'password' => $inp['password'],
+            'token' => $token
+        ]);
         return out($projectData->toArray(), 200, '修改成功');
     }
 
@@ -545,13 +606,13 @@ class Index
                 'value' => $projectData['clockin_value'],
                 'user_type' => '2',
             ];
-            //更新用户信息
+            //更新用户信息 - 修复：添加正确的更新条件
             if ($projectData['clockin_type'] == '0') {
-                $userData->update(['vip_time' => $userData['vip_time'] + $projectData['clockin_value'] * 3600]);
+                $user->where(['id' => $userData['id']])->update(['vip_time' => $userData['vip_time'] + $projectData['clockin_value'] * 3600]);
             } elseif ($projectData['clockin_type'] == '1') {
-                $userData->update(['vip_time' => $userData['grow'] + $projectData['clockin_value']]);
+                $user->where(['id' => $userData['id']])->update(['vip_time' => $userData['grow'] + $projectData['clockin_value']]);
             } else {
-                $userData->update(['vip_time' => $userData['coin'] + $projectData['clockin_value']]);
+                $user->where(['id' => $userData['id']])->update(['vip_time' => $userData['coin'] + $projectData['clockin_value']]);
             }
             $clocking->save($newRecord);
             return out($projectData->toArray(), 200, '签到成功');

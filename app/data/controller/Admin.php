@@ -19,6 +19,7 @@ use app\admin\model\Rank;
 use app\admin\model\ShopConfig;
 use app\admin\model\ShopGoods;
 use app\admin\model\User;
+use app\admin\service\FaceRecognitionService;
 use Exception;
 use think\db\exception\DataNotFoundException;
 use think\db\exception\DbException;
@@ -28,15 +29,330 @@ use think\facade\Cache;
 use think\facade\Filesystem;
 use think\facade\Request;
 use think\facade\Validate;
+use think\Http;
 use think\response\Json;
 
 class Admin
 {
-    public function index(): string
+//    public function index(): string
+//    {
+////        return phpinfo();
+//        return request()->ip();
+//    }
+
+    public function githubLogin(): Json
     {
-//        return phpinfo();
-        return request()->ip();
+        $input = input();
+        $code = $input['code'] ?? '';
+
+        if (empty($code)) {
+            return returnJson(400, '授权码不能为空');
+        }
+
+        // 获取GitHub OAuth配置
+        $githubConfig = config('web.github_oauth');
+        if (empty($githubConfig)) {
+            return returnJson(500, 'GitHub OAuth配置不存在');
+        }
+
+        // 构建获取access_token的请求参数
+        $tokenUrl = 'https://github.com/login/oauth/access_token';
+        $tokenData = [
+            'client_id' => $githubConfig['client_id'],
+            'client_secret' => $githubConfig['client_secret'],
+            'code' => $code,
+//            'redirect_uri' => $githubConfig['redirect_uri'] ?? ''
+        ];
+
+        // 发送POST请求获取access_token
+        $tokenOptions = [
+            'http' => [
+                'header' => "Content-type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n",
+                'method' => 'POST',
+                'content' => http_build_query($tokenData),
+            ],
+        ];
+
+        $tokenContext = stream_context_create($tokenOptions);
+        $tokenResponse = file_get_contents($tokenUrl, false, $tokenContext);
+
+        if ($tokenResponse === false) {
+            return returnJson(500, '获取访问令牌失败');
+        }
+
+        $tokenResult = json_decode($tokenResponse, true);
+
+        if (isset($tokenResult['error'])) {
+            return returnJson(400, '获取访问令牌失败: ' . $tokenResult['error_description']);
+        }
+
+        $accessToken = $tokenResult['access_token'] ?? '';
+
+        if (empty($accessToken)) {
+            return returnJson(400, '访问令牌获取失败');
+        }
+
+        // 使用access_token获取用户信息
+        $userUrl = 'https://api.github.com/user';
+        $userOptions = [
+            'http' => [
+                'header' => "Authorization: token {$accessToken}\r\nUser-Agent: MyApp\r\n",
+                'method' => 'GET',
+            ],
+        ];
+
+        $userContext = stream_context_create($userOptions);
+        $userResponse = file_get_contents($userUrl, false, $userContext);
+
+        if ($userResponse === false) {
+            return returnJson(500, '获取用户信息失败');
+        }
+
+        $githubUser = json_decode($userResponse, true);
+
+        if (isset($githubUser['message'])) {
+            return returnJson(400, '获取用户信息失败: ' . $githubUser['message']);
+        }
+
+        // 检查用户是否已存在
+        $adminModel = new \app\admin\model\Admin();
+        $userData = $adminModel->where('github_id', $githubUser['id'])->find();
+
+        // 如果用户不存在，直接返回错误信息，不创建新用户
+        if (!$userData) {
+            return returnJson(400, '用户不存在', $githubUser);
+        }
+
+        // 生成登录令牌
+        $token = signToken($userData);
+
+        // 记录登录日志
+        $log = new LoginLog();
+        $logData = [
+            'userid' => $userData['id'],
+            'ip' => request()->ip(),
+            'type' => '1',
+            'token' => $token,
+            'system' => getOS(),
+            'browser' => getBrowser(),
+            'login_type' => 'github'
+        ];
+        $log->save($logData);
+
+        // 返回登录成功信息
+        $responseData = [
+            'avatar' => $userData['avatar'],
+            'username' => $userData['username'],
+            'nickname' => $userData['nickname'],
+            'accessToken' => $token,
+            'refreshToken' => "eyJhbGciOiJIUzUxMiJ9.adminRefresh",
+            'expires' => "2030/10/30 00:00:00",
+        ];
+
+        return returnJson(200, '登录成功', $responseData);
     }
+
+    public function faceLogin(): Json
+    {
+        try {
+            $input = input();
+            
+            // 处理前端传入的 faceDescriptor 数据
+            $faceData = null;
+            
+            // 检查原始输入是否是 JSON 字符串
+            $rawContent = file_get_contents('php://input');
+            if (!empty($rawContent)) {
+                $jsonData = json_decode($rawContent, true);
+                if (json_last_error() === JSON_ERROR_NONE && !empty($jsonData['face_data'])) {
+                    $faceData = $jsonData['face_data'];
+                }
+            }
+            
+            // 如果从 JSON 中没有获取到数据，尝试从表单输入中获取
+            if (empty($faceData)) {
+                if (!empty($input['faceDescriptor']) && is_array($input['faceDescriptor'])) {
+                    $faceData = $input['faceDescriptor'];
+                } elseif (!empty($input['face_data']) && is_array($input['face_data'])) {
+                    // 保持对旧参数的兼容性
+                    $faceData = $input['face_data'];
+                } elseif (!empty($input['face_data']) && is_string($input['face_data'])) {
+                    // 如果 face_data 是 JSON 字符串，则解析它
+                    $faceDataArray = json_decode($input['face_data'], true);
+                    if (json_last_error() === JSON_ERROR_NONE && is_array($faceDataArray)) {
+                        $faceData = $faceDataArray;
+                    }
+                }
+            }
+
+            if (empty($faceData) || !is_array($faceData) || count($faceData) !== 128) {
+                return returnJson(400, '参数错误，需要包含128个数值的数组');
+            }
+
+            // 验证数组中的每个元素都是数值
+            foreach ($faceData as $value) {
+                if (!is_numeric($value)) {
+                    return returnJson(400, '参数错误，数组中包含非数值元素');
+                }
+            }
+
+            // 从face表中获取所有人脸数据
+            $allFaceData = \app\admin\model\Face::whereNotNull('data')->select()->toArray();
+            $matchedFace = FaceRecognitionService::findMatchingUser($allFaceData, $faceData);
+            if (!$matchedFace) {
+                return returnJson(400, '未找到匹配用户');
+            }
+            
+            // 获取匹配到的用户数据
+            $adminModel = new \app\admin\model\Admin();
+            $userData = $adminModel->where('id', $matchedFace['admin_id'])->find();
+            if (!$userData) {
+                return returnJson(400, '用户不存在');
+            }
+            $log = new LoginLog();
+            $token = signToken($userData);
+            $data = [
+                'avatar' => $userData['avatar'],
+                'username' => $userData['username'] ?? "admin",
+                'nickname' => $userData['nickname'] ?? "小铭",
+                'accessToken' => $token,
+                'refreshToken' => "eyJhbGciOiJIUzUxMiJ9.adminRefresh",
+                'expires' => "2030/10/30 00:00:00",
+            ];
+            $request = [
+                'userid' => $userData['id'],
+                'ip' => request()->ip(),
+                'type' => '1',
+                'token' => $token,
+                'system' => getOS(),
+                'browser' => getBrowser(),
+                'login_type' => 'face'
+            ];
+            $log->save($request);
+            return returnJson(200, '登录成功', $data);
+        } catch (Exception $e) {
+            return returnJson(400, '参数错误: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * 绑定GitHub账号
+     *
+     * @return Json
+     * @throws DataNotFoundException
+     * @throws DbException
+     * @throws ModelNotFoundException
+     */
+    public function bindGithub(): Json
+    {
+        $input = input();
+        $code = $input['code'] ?? '';
+
+        if (empty($code)) {
+            return returnJson(400, '授权码不能为空');
+        }
+
+        // 获取GitHub OAuth配置
+        $githubConfig = config('web.github_oauth');
+        if (empty($githubConfig)) {
+            return returnJson(500, 'GitHub OAuth配置不存在');
+        }
+
+        // 构建获取access_token的请求参数
+        $tokenUrl = 'https://github.com/login/oauth/access_token';
+        $tokenData = [
+            'client_id' => $githubConfig['client_id'],
+            'client_secret' => $githubConfig['client_secret'],
+            'code' => $code,
+        ];
+
+        // 发送POST请求获取access_token
+        $tokenOptions = [
+            'http' => [
+                'header' => "Content-type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n",
+                'method' => 'POST',
+                'content' => http_build_query($tokenData),
+            ],
+        ];
+
+        $tokenContext = stream_context_create($tokenOptions);
+        $tokenResponse = file_get_contents($tokenUrl, false, $tokenContext);
+
+        if ($tokenResponse === false) {
+            return returnJson(500, '获取访问令牌失败');
+        }
+
+        $tokenResult = json_decode($tokenResponse, true);
+
+        if (isset($tokenResult['error'])) {
+            return returnJson(400, '获取访问令牌失败: ' . $tokenResult['error_description']);
+        }
+
+        $accessToken = $tokenResult['access_token'] ?? '';
+
+        if (empty($accessToken)) {
+            return returnJson(400, '访问令牌获取失败');
+        }
+
+        // 使用access_token获取用户信息
+        $userUrl = 'https://api.github.com/user';
+        $userOptions = [
+            'http' => [
+                'header' => "Authorization: token {$accessToken}\r\nUser-Agent: MyApp\r\n",
+                'method' => 'GET',
+            ],
+        ];
+
+        $userContext = stream_context_create($userOptions);
+        $userResponse = file_get_contents($userUrl, false, $userContext);
+
+        if ($userResponse === false) {
+            return returnJson(500, '获取用户信息失败');
+        }
+
+        $githubUser = json_decode($userResponse, true);
+
+        if (isset($githubUser['message'])) {
+            return returnJson(400, '获取用户信息失败: ' . $githubUser['message']);
+        }
+
+        // 获取当前登录的管理员用户
+        $userId = getUserIdByToken();
+        $adminModel = new \app\admin\model\Admin();
+        $userData = $adminModel->where('id', $userId)->find();
+
+        if (!$userData) {
+            return returnJson(400, '用户不存在');
+        }
+
+        // 检查该GitHub账号是否已经被其他用户绑定
+        $existingUser = $adminModel->where('github_id', $githubUser['id'])->find();
+        if ($existingUser && $existingUser['id'] != $userId) {
+            return returnJson(400, '该GitHub账号已被其他用户绑定');
+        }
+
+        // 更新用户信息 - 绑定GitHub ID
+        $updateData = [
+            'github_id' => $githubUser['id'],
+            'update_time' => date('Y-m-d H:i:s')
+        ];
+
+        // 只有当用户当前没有GitHub ID时，才更新用户名和头像等信息
+        if (empty($userData['github_id'])) {
+            $updateData['username'] = $userData['username'] ?: $githubUser['login'];
+            $updateData['nickname'] = $userData['nickname'] ?: ($githubUser['name'] ?? $githubUser['login']);
+            $updateData['avatar'] = $userData['avatar'] ?: ($githubUser['avatar_url'] ?? '/static/images/avatar.png');
+        }
+
+        $result = $adminModel->where('id', $userId)->update($updateData);
+
+        if ($result === false) {
+            return returnJson(500, '绑定失败');
+        }
+
+        return returnJson(200, 'GitHub账号绑定成功');
+    }
+
 
     public function login(): Json
     {
@@ -181,63 +497,198 @@ class Admin
 
     public function getQrCode(): Json
     {
+        // 生成32位随机字符串作为唯一令牌
         $token = generateRandomString(32);
-        $url = request()->domain() . '/data/admin/authQr?token=' . $token;
+
+        // 设置过期时间为3分钟后
+        $expires = time() + 180; // 3分钟 = 180秒
+
+        // 生成唯一标识符用于查询状态
         $qsign = generateRandomString(16);
-        //将token保存到缓存的键中，将qsign作为值，并且时间为三分钟
-        Cache::set($qsign, $token, 180);
-        return returnJson(200, '获取二维码成功', ['url' => $url, 'qsign' => $qsign]);
+
+        // 将token和过期时间保存到缓存中，有效期为3分钟
+        Cache::set($qsign, [
+            'token' => $token,
+            'expires' => $expires
+        ], 180);
+
+        // 同时保存token到qsign的映射，便于通过qrToken查找
+        Cache::set("qr_token_{$token}", $qsign, 180);
+
+        // 构造符合新格式的二维码内容
+        $qrContent = "qrlogin://auth?token={$token}&expires={$expires}";
+
+        return returnJson(200, '获取二维码成功', [
+            'url' => $qrContent,
+            'qsign' => $qsign,
+            'token' => $token,
+            'expires' => $expires
+        ]);
     }
+
+
+    /**
+     * 处理二维码扫码登录
+     * 验证二维码令牌有效性，检查是否过期，关联用户账户，将二维码标记为已授权状态
+     *
+     * @return Json
+     * @throws DataNotFoundException
+     * @throws DbException
+     * @throws ModelNotFoundException
+     */
+    public function qrLogin(): Json
+    {
+        $input = input();
+        $qrToken = $input['qrToken'] ?? ''; // 二维码中的token
+        $userToken = $input['userToken'] ?? ''; // 用户身份令牌
+        $deviceId = $input['deviceId'] ?? ''; // 设备ID
+
+        // 参数验证
+        if (empty($qrToken) || empty($userToken) || empty($deviceId)) {
+            return returnJson(400, '缺少必要参数');
+        }
+
+        // 验证用户令牌有效性
+        $userJwt = parseJwt($userToken);
+        if ($userJwt['code'] != 200) {
+            return returnJson(400, '用户身份验证失败');
+        }
+
+        // 获取用户信息
+        $userId = $userJwt['decoded_token']['data']['id'];
+        $admin = \app\admin\model\Admin::where('id', $userId)->find();
+        if (!$admin) {
+            return returnJson(400, '用户不存在');
+        }
+
+        // 通过qrToken查找对应的qsign
+        try {
+            $qsign = Cache::get("qr_token_{$qrToken}");
+            if (empty($qsign)) {
+                return returnJson(401, '二维码已失效');
+            }
+
+            // 使用qsign查找二维码数据
+            $cacheData = Cache::get($qsign);
+        } catch (Exception $e) {
+            return returnJson(400, '二维码验证失败：' . $e->getMessage());
+        }
+
+        // 检查二维码是否有效
+        if (empty($cacheData)) {
+            return returnJson(401, '二维码已失效');
+        }
+
+        // 检查二维码是否已过期
+        if (isset($cacheData['expires']) && time() > $cacheData['expires']) {
+            // 清除过期的缓存
+            Cache::delete($qsign);
+            Cache::delete("qr_token_{$qrToken}");
+            return returnJson(401, '二维码已过期');
+        }
+
+        // 验证二维码中的token是否匹配
+        if (!isset($cacheData['token']) || $cacheData['token'] !== $qrToken) {
+            return returnJson(400, '二维码验证失败');
+        }
+
+        // 将用户ID保存到二维码缓存中，标记为已授权但未确认登录
+        $cacheData['authorized_user_id'] = $userId;
+        $cacheData['authorized_time'] = time();
+
+        // 更新缓存，保存授权信息
+        Cache::set($qsign, $cacheData, 180);
+
+        // 记录授权日志
+        $log = new LoginLog();
+        $request = [
+            'userid' => $admin['id'],
+            'ip' => request()->ip(),
+            'type' => '1',
+            'system' => getOS(),
+            'browser' => getBrowser(),
+            'login_type' => 'qrAuthorized',
+            'device_id' => $deviceId
+        ];
+        $log->save($request);
+
+        return returnJson(200, '授权成功，请在网页端确认登录');
+    }
+
 
     public function getQrCodeStatus(): Json
     {
         $input = input();
-        $token = input('qsign');
+        $qsign = input('qsign');
+
         try {
-            $cacheKey = Cache::get($token);
+            $cacheData = Cache::get($qsign);
         } catch (Exception $e) {
             return returnJson(400, '请求错误：' . $e->getMessage());
         }
-        if (empty($cacheKey)) {
+
+        // 检查二维码是否已失效（不存在或已过期）
+        if (empty($cacheData)) {
             return returnJson(401, '二维码已失效');
-        } else {
-            if (!isset($input['auth'])) {
-                return returnJson(400, '等待扫码');
-            }
-            $jwt = parseJwt($input['auth']);
-            if ($jwt['code'] == 200) {
-//                return returnJson(200, '扫码成功', $jwt['decoded_token']['data']['id']);
-                $admin = \app\admin\model\Admin::where('id', $jwt['decoded_token']['data']['id'])->find();
-                $token = signToken($admin);
-                $data = [
-                    'avatar' => $admin['avatar'],
-                    'username' => "admin",
-                    'nickname' => "小铭",
-                    'accessToken' => $token,
-                    'refreshToken' => "eyJhbGciOiJIUzUxMiJ9.adminRefresh",
-                    'expires' => "2030/10/30 00:00:00",
-                ];
-                $request = [
-                    'userid' => $admin['id'],
-                    'ip' => request()->ip(),
-                    'type' => '1',
-                    'token' => $token,
-                    'system' => getOS(),
-                    'browser' => getBrowser(),
-                    'login_type' => 'qrLogin'
-                ];
-                $log = new LoginLog();
-                $log->save($request);
-                sendBark('登录成功', '您的账号通过扫方式在IP：' . request()->ip() . '登录成功', $admin['bark']);
-                if ($admin) {
-                    return returnJson(200, '登录成功', $data);
-                } else {
-                    return returnJson(400, '用户不存在');
-                }
-            } else {
-                return returnJson(400, '身份验证失败');
-            }
         }
+
+        // 检查二维码是否已过期
+        if (isset($cacheData['expires']) && time() > $cacheData['expires']) {
+            // 清除过期的缓存
+            Cache::delete($qsign);
+            // 同时清除token映射
+            if (isset($cacheData['token'])) {
+                Cache::delete("qr_token_{$cacheData['token']}");
+            }
+            return returnJson(401, '二维码已过期');
+        }
+
+        // 检查是否已授权
+        if (isset($cacheData['authorized_user_id'])) {
+            // 已授权，生成访问令牌并返回登录成功信息
+            $userId = $cacheData['authorized_user_id'];
+            $admin = \app\admin\model\Admin::where('id', $userId)->find();
+
+            if (!$admin) {
+                return returnJson(400, '用户不存在');
+            }
+
+            // 生成访问令牌
+            $token = signToken($admin);
+            $data = [
+                'avatar' => $admin['avatar'],
+                'username' => $admin['username'] ?? "admin",
+                'nickname' => $admin['nickname'] ?? "小铭",
+                'accessToken' => $token,
+                'refreshToken' => "eyJhbGciOiJIUzUxMiJ9.adminRefresh",
+                'expires' => "2030/10/30 00:00:00",
+            ];
+
+            $request = [
+                'userid' => $admin['id'],
+                'ip' => request()->ip(),
+                'type' => '1',
+                'token' => $token,
+                'system' => getOS(),
+                'browser' => getBrowser(),
+                'login_type' => 'qrLogin'
+            ];
+
+            $log = new LoginLog();
+            $log->save($request);
+
+            // 登录成功后清除二维码缓存
+            Cache::delete($qsign);
+            // 同时清除token映射
+            if (isset($cacheData['token'])) {
+                Cache::delete("qr_token_{$cacheData['token']}");
+            }
+
+            return returnJson(200, '登录成功', $data);
+        }
+
+        // 未授权，返回等待状态
+        return returnJson(400, '等待扫码');
     }
 
 
@@ -313,26 +764,46 @@ class Admin
 
     public function uploadAvatar(): Json
     {
+        // 获取上传的文件
         $file = Request::file('file');
-        $validate = Validate::rule(["image" => "image|fileExt:jpg,png|fileSize:20480"]);
-        $result = $validate->check(["image" => $file]);
+
+        if (!$file) {
+            return returnJson(400, '未上传文件');
+        }
+
+        // 验证文件
+        $validate = Validate::rule([
+            "file" => "image|fileExt:jpg,png,jpeg|fileSize:10485760" // 20KB限制
+        ]);
+
+        $result = $validate->check(["file" => $file]);
 
         if (!$result) {
-            return returnJson(400, '上传失败');
-        } else {
-            $info = Filesystem::getDisk('public');
-            if ($info) {
-                $filePath = '/uploads/avatar/' . $info->getFilename();
-                $admin = new Admin();
+            return returnJson(400, '上传失败: ' . $validate->getError());
+        }
+
+        try {
+            // 保存文件到 public 磁盘的 avatar 目录
+            $fileName = Filesystem::disk('public')->putFile('uploads/avatar', $file);
+
+            if ($fileName) {
+                $filePath = '/storage/' . $fileName;
+
+                // 更新用户头像路径
+                $admin = new \app\admin\model\Admin();
                 $result = $admin->where('id', getUserIdByToken())->update(['avatar' => $filePath]);
+
                 if ($result) {
                     return returnJson(200, '上传成功', ['avatar' => $filePath]);
                 } else {
                     return returnJson(500, '更新失败');
                 }
+            } else {
+                return returnJson(500, '文件保存失败');
             }
+        } catch (Exception $e) {
+            return returnJson(500, '上传失败: ' . $e->getMessage());
         }
-        return returnJson(500, '上传失败');
     }
 
 
@@ -574,6 +1045,29 @@ class Admin
         return returnJson(200, '获取成功', $res);
     }
 
+    public function getConfig()
+    {
+        $data = [
+            'title' => '商城配置',
+            'data' => [
+                [
+                    'name' => '网站名称',
+                    'value' => '商城名称'
+                ],
+                [
+                    'name' => '网站域名',
+                    'value' => 'https://www.example.com'
+                ],
+                [
+                    'name' => '网站备案号',
+                    'value' => '京ICP备XXXXXXXX号'
+                ],
+                []
+            ]
+        ];
+        return returnJson(200, '获取成功', $data);
+    }
+
     /**
      * 获取大屏数据
      * @return Json
@@ -775,6 +1269,145 @@ class Admin
         }
         $data->delete();
         return returnJson(200, '删除成功');
+    }
+
+    public function getTask(): Json
+    {
+        try {
+            // 获取当前用户ID
+            $userId = getUserIdByToken();
+
+            // 远程服务器地址
+            $url = "http://localhost:8080/task/user/{$userId}";
+
+            // 使用curl发送GET请求
+            $ch = curl_init();
+
+            curl_setopt_array($ch, [
+                CURLOPT_URL => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 30,
+                CURLOPT_CONNECTTIMEOUT => 10,
+                CURLOPT_SSL_VERIFYPEER => false,
+                CURLOPT_SSL_VERIFYHOST => false,
+                CURLOPT_HTTPHEADER => [
+                    'Accept: application/json',
+                    'Content-Type: application/json'
+                ]
+            ]);
+
+            $response = curl_exec($ch);
+
+            if (curl_errno($ch)) {
+                $error = curl_error($ch);
+                curl_close($ch);
+                return returnJson(500, '请求失败: ' . $error);
+            }
+
+            curl_close($ch);
+
+            // 解析返回内容
+            $result = json_decode($response, true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                return returnJson(500, '远程服务器返回数据格式错误');
+            }
+
+            // 检查响应状态
+            if (!isset($result['code']) || $result['code'] != 200) {
+                $errorMsg = $result['msg'] ?? '未知错误';
+                return returnJson($result['code'] ?? 500, $errorMsg);
+            }
+
+            // 处理返回的数据
+            $taskData = $result['data'] ?? [];
+
+            // 格式化数据以匹配前端期望的格式
+            $formattedData = array_map(function ($task) {
+                return [
+                    'id' => $task['id'] ?? 0,
+                    'name' => $task['originalFileName'] ?? '未知任务',
+                    'status' => $this->convertTaskStatus($task['status'] ?? 'UNKNOWN'),
+                    'packageName' => $this->extractPackageName($task['className'] ?? ''),
+                    'version' => '1.0.0', // 远程接口未提供版本信息
+                    'icon' => '', // 远程接口未提供图标信息
+                    'taskId' => $task['taskId'] ?? '',
+                    'className' => $task['className'] ?? '',
+                    'submitTime' => $task['submitTime'] ?? 0,
+                    'startTime' => $task['startTime'] ?? 0,
+                    'finishTime' => $task['finishTime'] ?? 0,
+                    'resultFileUrl' => isset($task['resultFileUrl']) ? 'http://localhost:8080' . $task['resultFileUrl'] : '',
+                    'progress' => $task['progress'] ?? 0,
+                    'errorMessage' => $task['errorMessage'] ?? null
+                ];
+            }, $taskData);
+
+            // 构建响应数据
+            $res = [
+                'list' => $formattedData,
+                'total' => count($formattedData),
+                'pageSize' => count($formattedData),
+                'currentPage' => 1,
+            ];
+
+            return returnJson(200, $result['msg'] ?? '获取成功', $res);
+
+        } catch (Exception $e) {
+            return returnJson(500, '获取任务失败: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * 转换任务状态
+     */
+    private function convertTaskStatus(string $status): int
+    {
+        switch ($status) {
+            case 'COMPLETED':
+                return 1;  // 已完成
+            case 'PROCESSING':
+                return 2;  // 处理中
+            case 'FAILED':
+                return 3;  // 失败
+            case 'PENDING':
+                return 4;  // 等待中
+            default:
+                return 0;  // 未知状态
+        }
+    }
+
+    /**
+     * 从类名中提取包名
+     */
+    private function extractPackageName(string $className): string
+    {
+        if (empty($className)) {
+            return '';
+        }
+
+        $parts = explode('.', $className);
+        array_pop($parts); // 移除类名部分
+
+        return implode('.', $parts);
+    }
+
+
+    public function getTaskInfo(): Json
+    {
+        $data = [
+
+            'id' => 1,
+            'name' => 'Agent1',
+            'status' => 1,
+            'signature' => '192.168.1.1',
+            'size' => 8080,
+            'version' => '1.0.0',
+            'sha1' => 'IELFUWELIFGUEFBVIUEGFLI',
+            'buildTime' => '2021-01-01 00:00:00',
+            'downloadUrl' => 'http://192.168.1.1/agent.exe',
+
+        ];
+        return returnJson(200, 'success', $data);
     }
 
     public function getAgentList(): Json
@@ -1019,6 +1652,10 @@ class Admin
                 $type = 1;
                 break;
             case 2:
+                $type = 2;
+                break;
+            case 3:
+                $type = 3;
                 break;
             default:
                 return returnJson(400, '类型错误');
@@ -1416,6 +2053,7 @@ class Admin
         }
     }
 
+
     public function uploadInject(): Json
     {
         // 获取上传的文件
@@ -1432,56 +2070,116 @@ class Admin
             return returnJson(400, 'project 参数缺失');
         }
 
-        // 验证文件是否合法
+        // 验证文件是否合法 (APK文件，最大20MB)
         $validate = [
-            'file' => 'fileSize:2048000|fileExt:jpg,png,gif', // 2MB, 允许的文件类型
+            'file' => 'fileSize:20971520|fileExt:apk', // 20MB = 20*1024*1024 bytes, 只允许apk文件
         ];
 
         try {
             // 验证文件
             validate($validate)->check(['file' => $file]);
-// 使用 Filesystem::putFile 上传文件到指定目录
+
+            // 上传到本地存储
             $rename = Filesystem::disk('public')->putFile('uploads/inject', $file);
-            $filePath = '/uploads/inject/' . $rename;
-            return returnJson(200, '上传成功', (array)$filePath);
-            // 获取磁盘实例
-//            $disk = Filesystem::disk('public');
-//
-//            // 移动文件到指定目录
-//            $info = $file->move($disk->getAdapter()->getPathPrefix() . 'uploads/inject');
-//
-//            if ($info) {
-//                // 获取文件路径
-//                $filePath = '/uploads/inject/' . $info->getFilename();
-//
-//                // 处理 project 参数（例如，保存到数据库）
-//                $adminId = getUserIdByToken();
-//                $data = [
-//                    'admin_id' => $adminId,
-//                    'project' => $project,
-//                    'file_path' => $filePath,
-//                    'create_time' => date('Y-m-d H:i:s')
-//                ];
-//
-//                // 假设有一个 Inject 模型来处理 project 和 file_path 的存储
-////                $inject = new \app\admin\model\Inject();
-////                $result = $inject->save($data);
-////
-////                if ($result) {
-////                    return returnJson(200, '上传成功', ['file_path' => $filePath, 'project' => $project]);
-////                } else {
-////                    return returnJson(500, '保存到数据库失败');
-////                }
-//            } else {
-//                // 上传失败
-//                return returnJson(500, '上传失败：' . $file->getError());
-//            }
+
+            if (!$rename) {
+                return returnJson(500, '文件上传失败');
+            }
+
+            // 构造可访问的下载链接
+            $downloadUrl = request()->domain() . '/storage/' . str_replace(DIRECTORY_SEPARATOR, '/', $rename);
+            $fullPath = Filesystem::disk('public')->path($rename);
+
+            if (!file_exists($fullPath)) {
+                return returnJson(500, '文件保存失败，文件不存在: ' . $fullPath);
+            }
+            if (!is_readable($fullPath)) {
+                return returnJson(500, '文件不可读: ' . $fullPath);
+            }
+
+            // 获取其他参数
+            $className = input('className', 'com.example.MainActivity');
+            $userId = getUserIdByToken(); // 获取当前用户ID
+
+            // 提交任务到远程服务器
+            $taskResult = $this->submitTaskToRemote($downloadUrl, $className, $project, $userId);
+
+            // 构建返回数据
+            $result = [
+                'download_url' => $downloadUrl,
+                'project_id' => $project,
+                'local_upload' => 'success',
+                'user_id' => $userId,
+            ];
+
+            if (isset($taskResult['code']) && $taskResult['code'] == 200) {
+                $result['task_submit'] = 'success';
+                $result['task_id'] = $taskResult['data']['task_id'] ?? '';
+                $result['task_msg'] = $taskResult['msg'] ?? '任务提交成功';
+            } else {
+                $result['task_submit'] = 'failed';
+                $result['task_error'] = $taskResult['msg'] ?? '任务提交失败';
+            }
+
+            return returnJson(200, '上传成功', $result);
+
         } catch (ValidateException $e) {
             return returnJson(400, '文件验证失败：' . $e->getMessage());
         } catch (Exception $e) {
             return returnJson(400, '上传失败：' . $e->getMessage());
         }
     }
+
+    /**
+     * 提交任务到远程服务器
+     */
+    private function submitTaskToRemote(string $downloadUrl, string $className, string $projectId, int $userId): array
+    {
+        $url = 'http://localhost:8080/task/submit-url'; // 远程服务器地址 (注意URL变化)
+
+        // 准备表单数据 (根据远程服务器API示例)
+        $postData = [
+            'downloadUrl' => $downloadUrl,  // 注意字段名变化
+            'className' => $className,
+            'userId' => $userId,
+        ];
+
+        // 使用curl发送请求
+        $ch = curl_init();
+
+        curl_setopt_array($ch, [
+            CURLOPT_URL => $url,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $postData,  // 表单数据而非JSON
+            CURLOPT_HTTPHEADER => [
+                'Accept: application/json'
+            ],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => false,
+        ]);
+
+        $response = curl_exec($ch);
+
+        if (curl_errno($ch)) {
+            $error = curl_error($ch);
+            curl_close($ch);
+            return ['code' => 500, 'msg' => "cURL错误: $error"];
+        }
+
+        curl_close($ch);
+
+        // 解析返回内容
+        $result = json_decode($response, true);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            return ['code' => 500, 'msg' => '远程服务器返回数据格式错误'];
+        }
+
+        return $result ?: ['code' => 500, 'msg' => '远程服务器返回空数据'];
+    }
+
 
     public function getRank(): Json
     {
@@ -1572,12 +2270,35 @@ class Admin
                 'describe' => $input['describe'],
                 'project_id' => $input['project_id'],
                 'admin_id' => getUserIdByToken(),
-                'status' => $input['status']??1,
-                'type' => $input['type']??1,//1为VIP，2为自定义事件
-                'pay_type' => $input['pay_type']??1,//1为积分支付，2为三方接口
+                'status' => $input['status'] ?? 1,
+                'type' => $input['type'] ?? 1,//1为VIP，2为自定义事件
+                'pay_type' => $input['pay_type'] ?? 1,//1为积分支付，2为三方接口
             ];
             $agent->save($res);
             return returnJson(200, '添加成功');
+        }
+    }
+
+    public function getOrder(): Json
+    {
+        $input = input();
+        $order = new Order();
+        if ($input['id'] ?? '' !== null) {
+            $data = $order->where('admin_id', getUserIdByToken())->order('id desc')->where('project_id', $input['id'])->select();
+            $res = [
+                'list' => $data,
+                'total' => $data->where('admin_id', getUserIdByToken())->count(),
+                "pageSize" => 10,
+            ];//分页
+            return returnJson(200, '获取成功', $res);
+        } else {
+            $data = $order->where('admin_id', getUserIdByToken())->order('id desc')->select();
+            $res = [
+                'list' => $data,
+                'total' => $data->where('admin_id', getUserIdByToken())->count(),
+                "pageSize" => 10,
+            ];//分页
+            return returnJson(200, '获取成功', $res);
         }
     }
 }

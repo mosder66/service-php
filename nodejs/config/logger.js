@@ -22,8 +22,6 @@ const codeExecutionLogDir = path.join(logDir, 'code-execution');
     }
 });
 
-const accessLogStream = fs.createWriteStream(path.join(accessLogDir, 'access.log'), { flags: 'a' });
-
 const logger = winston.createLogger({
     level: 'info',
     format: winston.format.combine(
@@ -77,7 +75,7 @@ const codeExecutionLogger = winston.createLogger({
 });
 
 // 自定义morgan日志格式
-const morganFormat = morgan(function (tokens, req, res) {
+const morganFormat = (tokens, req, res) => {
     return [
         tokens.method(req, res),
         tokens.url(req, res),
@@ -87,6 +85,15 @@ const morganFormat = morgan(function (tokens, req, res) {
         JSON.stringify(req.body),
         `Request ID: ${req.requestId}`
     ].join(' ');
+};
+
+// 创建morgan中间件
+const morganMiddleware = morgan(morganFormat, {
+    stream: {
+        write: message => {
+            logger.info(message.trim());
+        }
+    }
 });
 
-module.exports = { logger, accessLogStream, morganFormat, codeExecutionLogger };
+module.exports = { logger, morganMiddleware, codeExecutionLogger };

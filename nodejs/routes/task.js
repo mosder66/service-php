@@ -1,7 +1,7 @@
 const express = require('express');
 const vm = require('vm');
 const cryptoUtils = require('../utils/cryptoUtils');
-const { logger, codeExecutionLogger } = require('../config/logger');
+const { codeExecutionLogger } = require('../config/logger');
 
 const router = express.Router();
 
@@ -9,7 +9,7 @@ router.post('/', (req, res) => {
     const { code, params } = req.body;
 
     if (!code) {
-        logger.error('代码不能为空', { requestId: req.requestId });
+        codeExecutionLogger.error('代码不能为空', { requestId: req.requestId });
         return res.status(400).json({ error: '代码不能为空' });
     }
 
