@@ -21,17 +21,17 @@ class Card extends Model
         return $this->belongsTo('Project', 'project_id', 'id');
     }
 
-    public function getStatusAttr($value)
-    {
-        $status = ['0' => '禁用', '1' => '启用'];
-        return $status[$value];
-    }
+//    public function getStatusAttr($value)
+//    {
+//        $status = ['0' => '禁用', '1' => '启用'];
+//        return $status[$value];
+//    }
 
-    public function getTypeAttr($value)
-    {
-        $type = ['2' => '次数卡', '1' => '时长卡', '3' => 'VIP'];
-        return $type[$value];
-    }
+//    public function getTypeAttr($value)
+//    {
+//        $type = ['2' => '次数卡', '1' => '时长卡', '3' => 'VIP'];
+//        return $type[$value];
+//    }
 
 //    public function getMakeAttr($value)
 //    {

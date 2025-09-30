@@ -25,4 +25,9 @@ return [
     ],
     // 发送POST请求到Node.js服务器
     'node_url' => 'http://127.0.0.1:3000/',
+    "github_oauth" => [
+        "client_id" => "Ov23lii9cjoB4PIXMkvV",
+        "client_secret" => "15fba111a553f1b484ea418623b254e69132d2cf",//c41cfb388723678a22929926ceafa56e7d2cb1dd
+        "redirect_uri" => "http://localhost:8848/"
+    ]
 ];

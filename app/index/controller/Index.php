@@ -9,10 +9,10 @@ class Index
 {
     public function index()
     {
-        exit();
         phpinfo();
-        $check = Cache::get("code_mosder6@hotmail.com");
-        dump($check);
+        exit();
+//        $check = Cache::get("code_mosder6@hotmail.com");
+//        dump($check);
 //        $mail = sendEmail('mosder6@hotmail.com', '好友列表', '你不玩这个游戏了吗',  'smtp.163.com','az16cn@163.com', 'TRXCFVJPRUYLOCIS', 465);
 //        $mail = sendEmail('mosder6@hotmail.com', '好友列表', '你不玩这个游戏了吗',  'smtp.qq.com','952867293@qq.com', 'gdlubloburywbeii', 465);
 ////        $mail = sendMail('好友列表','你不玩这个游戏了吗？', 'mosder6@hotmail.com');
